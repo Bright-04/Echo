@@ -1,3 +1,4 @@
 # Ignore documentation and technical spec files
 /docs/
 devlog.md
+node_modules
