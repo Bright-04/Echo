@@ -1,6 +1,8 @@
 {
-  "hooks": {
-    "pre-commit": "npx lint-staged",
-    "commit-msg": "npx --no-install commitlint --edit $HUSKY_GIT_PARAMS"
+  "husky": {
+    "hooks": {
+      "pre-commit": "npx lint-staged",
+      "commit-msg": "npx --no-install commitlint --edit $HUSKY_GIT_PARAMS"
+    }
   }
 }
