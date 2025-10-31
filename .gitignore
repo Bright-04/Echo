@@ -1,40 +1,71 @@
-devlog.md
-
-# Node modules (root and all subprojects)
+# Node modules (root and subprojects)
 node_modules/
 **/node_modules/
 
-# Next.js build output
-frontend/.next/
+# Next.js build output (catch any Next apps)
+**/.next/
 
-# Local env files
-*.env
-*.env.local
-*.env.development.local
-*.env.test.local
-*.env.production.local
+# Build outputs
+dist/
+build/
+out/
+
+# Local env files (ignore real secrets; keep example files in repo)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+!/.env.example
 
 # Log files
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+yarn-error.log*
 *.log
 
-# OS/Editor files
+# Coverage
+coverage/
+
+# Vercel/Netlify / deployment caches
+.vercel/
+.vercel/output/
+.netlify/
+
+# Caches and tooling
+.cache/
+.parcel-cache/
+.turbo/
+.pnpm-store/
+
+# Docker (ignore local override files)
+docker-compose.override.yml
+
+# OS / editor files
 .DS_Store
 Thumbs.db
 *.swp
+*.swo
 
-# Ignore build output from other tools (if any)
-dist/
-build/
+# IDEs / editors
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
 
-# Ignore Vercel/Netlify deployment folders (if used)
-.vercel/
-.netlify/
+# Misc Windows / Visual Studio
+*.user
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
 
-# Ignore coverage output
-coverage/
-
-# Ignore lock files at root (optional, keep if using npm/yarn/pm lockfiles)
+# Keep lockfiles tracked (recommended). Uncomment only if you want to ignore them.
 # package-lock.json
 # yarn.lock
 # pnpm-lock.yaml
-/docs
+
+# Personal documents
+./docs
+devlog.md
