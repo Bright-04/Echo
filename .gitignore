@@ -1,4 +1,40 @@
-# Ignore documentation and technical spec files
-/docs/
 devlog.md
-node_modules
+
+# Node modules (root and all subprojects)
+node_modules/
+**/node_modules/
+
+# Next.js build output
+frontend/.next/
+
+# Local env files
+*.env
+*.env.local
+*.env.development.local
+*.env.test.local
+*.env.production.local
+
+# Log files
+*.log
+
+# OS/Editor files
+.DS_Store
+Thumbs.db
+*.swp
+
+# Ignore build output from other tools (if any)
+dist/
+build/
+
+# Ignore Vercel/Netlify deployment folders (if used)
+.vercel/
+.netlify/
+
+# Ignore coverage output
+coverage/
+
+# Ignore lock files at root (optional, keep if using npm/yarn/pm lockfiles)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+/docs
