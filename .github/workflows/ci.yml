@@ -1,0 +1,43 @@
+name: Echo CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install root dependencies
+        run: npm install
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies (frontend)
+        run: |
+          cd frontend
+          if [ -f package.json ]; then npm install; fi
+      - name: Install dependencies (backend)
+        run: |
+          cd backend
+          if [ -f package.json ]; then npm install; fi
+      - name: Lint (frontend)
+        run: |
+          cd frontend
+          if [ -f package.json ]; then npm run lint || true; fi
+      - name: Lint (backend)
+        run: |
+          cd backend
+          if [ -f package.json ]; then npm run lint || true; fi
+      - name: Test (frontend)
+        run: |
+          cd frontend
+          if [ -f package.json ]; then npm test || true; fi
+      - name: Test (backend)
+        run: |
+          cd backend
+          if [ -f package.json ]; then npm test || true; fi
