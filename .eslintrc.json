@@ -19,5 +19,17 @@
     }
   },
   "plugins": ["react", "@typescript-eslint"],
-  "rules": {}
+  "settings": {
+    "react": {
+      "version": "detect"
+    }
+  },
+  "rules": {},
+  "overrides": [
+    {
+      "files": ["*.md"],
+      "parser": "espree",
+      "rules": {}
+    }
+  ]
 }
