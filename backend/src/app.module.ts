@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import * as Joi from 'joi';
-import configuration from './config/configuration';
+import { configuration } from './config/configuration';
 import { HealthController } from './health.controller';
 import { ProtectedController } from './protected.controller';
 import { AuthService } from './auth/auth.service';
@@ -18,6 +18,8 @@ import { AuthModule } from './auth/auth.module';
         PORT: Joi.number().optional(),
       }),
     }),
+    // Register typed feature so other modules can `@Inject(configuration.KEY)`
+    ConfigModule.forFeature(configuration),
     AuthModule,
   ],
   controllers: [HealthController, ProtectedController],
