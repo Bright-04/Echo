@@ -10,6 +10,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { ServersModule } from './servers/servers.module';
 import { ChannelsModule } from './channels/channels.module';
 import { MessagesModule } from './messages/messages.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { MessagesModule } from './messages/messages.module';
     AuthModule,
     PrismaModule,
     ServersModule,
+    UsersModule,
     ChannelsModule,
     MessagesModule,
   ],

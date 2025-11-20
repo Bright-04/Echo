@@ -10,6 +10,8 @@ import {
 } from '@nestjs/common';
 import { MessagesService } from './messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
+import { UpdateMessageDto } from './dto/update-message.dto';
+import { Patch } from '@nestjs/common';
 
 @Controller()
 export class MessagesController {
@@ -34,6 +36,13 @@ export class MessagesController {
     const m = await this.messagesService.findById(id);
     if (!m) throw new NotFoundException('Message not found');
     await this.messagesService.deleteById(id);
+  }
+
+  @Patch('messages/:id')
+  async updateMessage(@Param('id') id: string, @Body() body: UpdateMessageDto) {
+    const m = await this.messagesService.findById(id);
+    if (!m) throw new NotFoundException('Message not found');
+    return this.messagesService.updateContent(id, body.content);
   }
 }
 
