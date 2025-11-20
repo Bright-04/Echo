@@ -18,6 +18,14 @@ export class UsersService {
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({ where: { email } });
   }
+
+  async findAll() {
+    return this.prisma.user.findMany({ orderBy: { createdAt: 'asc' } });
+  }
+
+  async deleteByEmail(email: string) {
+    return this.prisma.user.delete({ where: { email } });
+  }
 }
 
 export default UsersService;
