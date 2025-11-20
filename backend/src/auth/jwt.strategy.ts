@@ -1,6 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { ConfigService } from '@nestjs/config';
 import type { JwtPayload } from 'jsonwebtoken';
 
 /**
@@ -10,8 +11,8 @@ import type { JwtPayload } from 'jsonwebtoken';
  */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
-  constructor() {
-    const secret = process.env.NEXTAUTH_SECRET;
+  constructor(private config: ConfigService) {
+    const secret = config.get<string>('nextAuthSecret') || config.get<string>('NEXTAUTH_SECRET');
     if (!secret) {
       // Fail early with a clear message instead of letting passport throw a generic error
       throw new Error('NEXTAUTH_SECRET is not set. Configure NEXTAUTH_SECRET in your environment.');
