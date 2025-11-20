@@ -1,0 +1,19 @@
+import React from 'react';
+import './globals.css';
+import type { Metadata } from 'next';
+import Providers from './providers';
+
+export const metadata: Metadata = {
+  title: 'Echo | Home',
+  description: 'Minimal Next.js 15 starter for Echo project.',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}
