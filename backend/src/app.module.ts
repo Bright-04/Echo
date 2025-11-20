@@ -8,6 +8,8 @@ import { AuthService } from './auth/auth.service';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ServersModule } from './servers/servers.module';
+import { ChannelsModule } from './channels/channels.module';
+import { MessagesModule } from './messages/messages.module';
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { ServersModule } from './servers/servers.module';
     AuthModule,
     PrismaModule,
     ServersModule,
+    ChannelsModule,
+    MessagesModule,
   ],
   controllers: [HealthController, ProtectedController],
   providers: [AuthService],

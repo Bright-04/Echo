@@ -8,7 +8,8 @@ import {
   Delete,
   HttpCode,
 } from '@nestjs/common';
-import { ServersService, CreateServerDto } from './servers.service';
+import { ServersService } from './servers.service';
+import { CreateServerDto } from './dto/create-server.dto';
 
 @Controller('servers')
 export class ServersController {

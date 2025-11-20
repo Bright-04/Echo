@@ -1,11 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-
-export type CreateServerDto = {
-  name: string;
-  ownerId: string;
-};
-
+import { CreateServerDto } from './dto/create-server.dto';
 @Injectable()
 export class ServersService {
   constructor(private prisma: PrismaService) {}
