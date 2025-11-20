@@ -19,10 +19,13 @@ import { getToken } from 'next-auth/jwt';
 
 export async function GET(req: Request) {
   try {
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
+    // Request the raw compact JWT string so the frontend can send it
+    // as `Authorization: Bearer <token>` to backend APIs.
+    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, raw: true });
     if (!token) {
       return NextResponse.json({ ok: false, token: null }, { status: 401 });
     }
+    // Return the raw token string
     return NextResponse.json({ ok: true, token });
   } catch (err) {
     return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
