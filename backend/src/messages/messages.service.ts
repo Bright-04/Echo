@@ -20,6 +20,10 @@ export class MessagesService {
   async deleteById(id: string) {
     return this.prisma.message.delete({ where: { id } });
   }
+
+  async updateContent(id: string, content: string) {
+    return this.prisma.message.update({ where: { id }, data: { content } });
+  }
 }
 
 export default MessagesService;
