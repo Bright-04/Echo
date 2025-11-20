@@ -10,18 +10,28 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async onModuleInit() {
     try {
       const dbUrl = process.env.DATABASE_URL;
+      // Only auto-connect when using SQLite file URLs (tests set `file:...`).
+      // If DATABASE_URL is unset or points to a non-file URL (e.g. Postgres), skip connect here.
       if (!dbUrl) {
-        // In some test environments DATABASE_URL is set per-test; skip connect here if absent
-        // This prevents Prisma from throwing during module init when tests manage DB setup.
         // eslint-disable-next-line no-console
         console.debug('PrismaService: DATABASE_URL not set, skipping $connect()');
         return;
       }
 
-      await this.$connect();
+      if (typeof dbUrl === 'string' && dbUrl.startsWith('file:')) {
+        await this.$connect();
+        return;
+      }
+
+      // DATABASE_URL exists but is not a SQLite file URL — tests may configure DB per-suite.
+      // Skip connecting to avoid Prisma validation errors when the datasource provider is sqlite.
+      // eslint-disable-next-line no-console
+      console.debug(
+        'PrismaService: DATABASE_URL is present but not a SQLite file URL, skipping $connect()',
+      );
+      return;
     } catch (err) {
       // Best-effort: don't crash the whole test run if Prisma can't connect here.
-      // Tests that require DB should set DATABASE_URL before creating the testing module.
       // eslint-disable-next-line no-console
       console.debug('PrismaService: $connect() skipped or failed:', (err as Error).message ?? err);
     }
