@@ -19,3 +19,32 @@ model User {
   avatarUrl String?
   createdAt DateTime @default(now())
 }
+
+model Server {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String
+  createdAt DateTime @default(now())
+
+  @@map("Server")
+}
+
+model Channel {
+  id        String   @id @default(cuid())
+  serverId  String
+  name      String
+  type      String   @default("text")
+  createdAt DateTime @default(now())
+
+  @@map("Channel")
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  channelId  String
+  authorId   String?
+  content    String
+  createdAt  DateTime @default(now())
+
+  @@map("Message")
+}
