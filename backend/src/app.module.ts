@@ -6,6 +6,8 @@ import { HealthController } from './health.controller';
 import { ProtectedController } from './protected.controller';
 import { AuthService } from './auth/auth.service';
 import { AuthModule } from './auth/auth.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { ServersModule } from './servers/servers.module';
 
 @Module({
   imports: [
@@ -21,6 +23,8 @@ import { AuthModule } from './auth/auth.module';
     // Register typed feature so other modules can `@Inject(configuration.KEY)`
     ConfigModule.forFeature(configuration),
     AuthModule,
+    PrismaModule,
+    ServersModule,
   ],
   controllers: [HealthController, ProtectedController],
   providers: [AuthService],
