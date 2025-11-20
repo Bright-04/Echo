@@ -1,5 +1,6 @@
 /// <reference types="next" />
 /// <reference types="next/image-types/global" />
+// Import the generated route types using `import` style to satisfy ESLint
 import './.next/types/routes';
 
 // NOTE: This file should not be edited
