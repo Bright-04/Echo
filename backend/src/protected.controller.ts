@@ -1,11 +1,11 @@
 import { Controller, Get, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import type { JwtPayload } from 'jsonwebtoken';
-import { JwtAuthGuard } from './auth/jwt.guard';
+import { AuthGuard } from '@nestjs/passport';
 
 type AuthenticatedRequest = Request & { user?: JwtPayload | string };
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(AuthGuard('jwt'))
 @Controller('api/protected')
 export class ProtectedController {
   @Get()
