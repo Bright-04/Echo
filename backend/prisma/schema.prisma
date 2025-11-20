@@ -1,0 +1,21 @@
+// Prisma schema for Echo (local dev uses SQLite by default)
+// To use PostgreSQL (Supabase/Neon), set `DATABASE_URL` to your Postgres URL
+// and change the `provider` to `postgresql` before running migrations.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Default to SQLite for local development and tests.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+}
