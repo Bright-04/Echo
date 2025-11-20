@@ -32,7 +32,7 @@ Echo has evolved from foundational scaffolding into a working full-stack applica
 
 ### **Foundation & Infrastructure**
 
-The project is built on a robust monorepo structure, orchestrated through npm workspaces. This architecture enables seamless code sharing between frontend, backend, and shared utilities while maintaining clear separation of concerns. Docker Compose provides a containerized development environment, ensuring consistency across different development machines. The codebase enforces high standards through ESLint, Prettier, Husky git hooks, and commitlint—automatically formatting code and validating commit messages before they reach the repository.
+The project is built on a robust monorepo structure, orchestrated through npm workspaces. This architecture enables seamless code sharing between frontend, backend, and shared utilities while maintaining clear separation of concerns. Docker Compose provides a containerized development environment, ensuring consistency across different development machines. The codebase enforces high standards through ESLint, Prettier, Husky git hooks, and commitlint-automatically formatting code and validating commit messages before they reach the repository.
 
 ### **Frontend Experience**
 
@@ -44,7 +44,7 @@ The backend runs on NestJS, a progressive Node.js framework that brings structur
 
 ### **Shared Resources**
 
-A dedicated shared workspace contains common TypeScript interfaces—User, Message, Channel, and Server models—along with utility functions for date formatting, email validation, and text manipulation. This code is importable by both frontend and backend, ensuring consistency across the entire application stack.
+A dedicated shared workspace contains common TypeScript interfaces-User, Message, Channel, and Server models-along with utility functions for date formatting, email validation, and text manipulation. This code is importable by both frontend and backend, ensuring consistency across the entire application stack.
 
 ---
 
@@ -53,23 +53,21 @@ A dedicated shared workspace contains common TypeScript interfaces—User, Messa
 The application follows a clean three-tier monorepo architecture. The frontend workspace delivers the user interface through Next.js 15 and React 18, styled with Tailwind CSS and enhanced by shadcn/ui components. The backend workspace provides RESTful APIs via NestJS with Passport-JWT authentication, Prisma ORM for database operations, and comprehensive Jest-based testing. The shared workspace contains TypeScript type definitions and utility functions used throughout the codebase. All services are containerized using Docker and orchestrated through Docker Compose, creating a consistent development environment that mirrors production deployment.
 
 ```text
-┌─────────────────────────────────────────────────────────┐
-│                    Echo Monorepo                        │
-│                                                          │
+┌────────────────────────────────────────────────────────┐
+│                    Echo Monorepo                       │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
 │  │   Frontend   │  │   Backend    │  │    Shared    │  │
 │  │  Next.js 15  │  │   NestJS 10  │  │ Types/Utils  │  │
 │  │  NextAuth.js │  │  Passport-JWT│  │  TypeScript  │  │
 │  │  Tailwind    │  │  Prisma ORM  │  │  Utilities   │  │
 │  └──────────────┘  └──────────────┘  └──────────────┘  │
-│                                                          │
 │  ┌──────────────────────────────────────────────────┐  │
 │  │              Docker Compose Stack                │  │
 │  │  • Frontend Container (port 3000)                │  │
 │  │  • Backend Container (port 4000)                 │  │
 │  │  • PostgreSQL Container (port 5432)              │  │
 │  └──────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────┘
+└────────────────────────────────────────────────────────┘
 ```
 
 The entire development pipeline is automated: ESLint and Prettier enforce code style, Husky git hooks run checks before commits, commitlint validates commit messages follow conventional standards, and GitHub Actions executes CI pipelines on every push.
