@@ -11,6 +11,7 @@ import { ServersModule } from './servers/servers.module';
 import { ChannelsModule } from './channels/channels.module';
 import { MessagesModule } from './messages/messages.module';
 import { UsersModule } from './users/users.module';
+import { RealtimeModule } from './realtime/realtime.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     ChannelsModule,
     MessagesModule,
+    RealtimeModule,
   ],
   controllers: [HealthController, ProtectedController],
   providers: [AuthService],
