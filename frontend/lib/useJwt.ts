@@ -15,12 +15,12 @@
  * ```
  */
 
-export async function fetchJwt(): Promise<Record<string, unknown> | null> {
+export async function fetchJwt(): Promise<string | null> {
   const res = await fetch('/api/auth/token', { cache: 'no-store' });
   if (!res.ok) {
     if (res.status === 401) return null;
     throw new Error(`Failed to fetch JWT: ${res.status} ${res.statusText}`);
   }
-  const body: { token?: Record<string, unknown> | null } = await res.json();
+  const body: { token?: string | null } = await res.json();
   return body.token ?? null;
 }
