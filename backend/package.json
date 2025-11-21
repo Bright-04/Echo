@@ -8,6 +8,10 @@
     "start": "node dist/main.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev --name init --preview-feature",
+    "db:seed": "node prisma/seed.js",
+    "prisma:seed": "prisma db seed",
+    "dev:seed": "npm run prisma:generate && npm run prisma:seed && npm run dev",
+    "ci:setup": "npm run prisma:generate && npm run prisma:seed",
     "test": "npm run prisma:generate --silent && jest --config jest.config.cjs --runInBand",
     "sanity": "node ./scripts/sanity-check.js",
     "lint": "eslint . --ext .js,.ts"
