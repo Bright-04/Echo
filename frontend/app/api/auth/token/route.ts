@@ -14,7 +14,7 @@
  *   `process.env.NEXTAUTH_SECRET`. It fails fast if the token is missing.
  */
 
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import jwt from 'jsonwebtoken';
 
@@ -25,7 +25,13 @@ export async function GET(req: Request) {
     // cannot verify with `jsonwebtoken.verify`. We therefore request
     // the decoded payload (`raw: false`) and re-sign it into a compact
     // JWS using the shared NEXTAUTH_SECRET so the backend can verify it.
-    const payload = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, raw: false });
+    // `getToken` expects a Next.js `NextRequest` or similar server-side request
+    // shape; cast the Web `Request` to `NextRequest` for the call.
+    const payload = await getToken({
+      req: req as unknown as NextRequest,
+      secret: process.env.NEXTAUTH_SECRET,
+      raw: false,
+    });
     if (!payload) {
       return NextResponse.json({ ok: false, token: null }, { status: 401 });
     }

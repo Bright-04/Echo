@@ -10,6 +10,10 @@ async function bootstrap() {
   // Enable global validation for incoming DTOs
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.use(json());
+  // Enable CORS for frontend during development. Honor NEXT_PUBLIC_BACKEND_URL if provided.
+  const frontendOrigin =
+    process.env.NEXT_PUBLIC_FRONTEND_URL || process.env.FRONTEND_URL || 'http://localhost:3000';
+  app.enableCors({ origin: frontendOrigin, credentials: true });
   // Protected routes are secured using NestJS Guards (JwtAuthGuard).
 
   const appConfig = app.get<ConfigType<typeof configuration>>(configuration.KEY);

@@ -34,7 +34,7 @@ export function getAuthOptions(): NextAuthOptions {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
   const CredentialsProvider = require('next-auth/providers/credentials').default;
 
-  const providers: unknown[] = [];
+  const providers: NonNullable<NextAuthOptions['providers']> = [];
 
   // Always enable CredentialsProvider for local/dev username/email sign-in
   providers.push(
