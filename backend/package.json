@@ -8,6 +8,10 @@
     "start": "node dist/main.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev --name init --preview-feature",
+    "db:seed": "node prisma/seed.js",
+    "prisma:seed": "prisma db seed",
+    "dev:seed": "npm run prisma:generate && npm run prisma:seed && npm run dev",
+    "ci:setup": "npm run prisma:generate && npm run prisma:seed",
     "test": "npm run prisma:generate --silent && jest --config jest.config.cjs --runInBand",
     "sanity": "node ./scripts/sanity-check.js",
     "lint": "eslint . --ext .js,.ts"
@@ -21,11 +25,16 @@
     "joi": "^17.9.2",
     "jsonwebtoken": "^9.0.0",
     "reflect-metadata": "^0.1.13",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.14.0",
     "rxjs": "^7.8.0",
     "passport": "^0.6.0",
     "@nestjs/passport": "^10.0.0",
     "passport-jwt": "^4.0.0",
-    "@prisma/client": "^5.1.0"
+    "@prisma/client": "^5.1.0",
+    "@nestjs/websockets": "^10.0.0",
+    "@nestjs/platform-socket.io": "^10.0.0",
+    "socket.io": "^4.7.5"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
@@ -44,6 +53,8 @@
     "@types/express": "^4.17.17",
     "@types/node": "^20.4.2",
     "eslint": "^8.46.0",
-    "prisma": "^5.1.0"
+    "prisma": "^5.1.0",
+    "@types/socket.io": "^3.0.2",
+    "socket.io-client": "^4.7.5"
   }
 }

@@ -32,19 +32,19 @@ Echo has evolved from foundational scaffolding into a working full-stack applica
 
 ### **Foundation & Infrastructure**
 
-The project is built on a robust monorepo structure, orchestrated through npm workspaces. This architecture enables seamless code sharing between frontend, backend, and shared utilities while maintaining clear separation of concerns. Docker Compose provides a containerized development environment, ensuring consistency across different development machines. The codebase enforces high standards through ESLint, Prettier, Husky git hooks, and commitlint-automatically formatting code and validating commit messages before they reach the repository.
+The project is built on a robust monorepo structure, orchestrated through npm workspaces. This architecture enables seamless code sharing between frontend, backend, and shared utilities while maintaining clear separation of concerns. Docker Compose provides a containerized development environment, ensuring consistency across different development machines. The codebase enforces high standards through ESLint, Prettier, Husky git hooks, lint-staged, and commitlint — formatting code and validating commit messages before they reach the repository.
 
 ### **Frontend Experience**
 
-The frontend leverages Next.js 15's App Router for optimal performance and developer experience. TypeScript provides comprehensive type safety throughout the application. Tailwind CSS enables rapid UI development with a utility-first approach, while shadcn/ui components built on Radix UI primitives deliver accessible, composable interface elements. NextAuth.js integration provides OAuth capabilities, with token management utilities ready for secure communication with the backend. The development environment features hot module replacement, immediate error feedback, and integrated linting.
+The frontend leverages Next.js 15's App Router for optimal performance and developer experience. TypeScript provides comprehensive type safety throughout the application. Tailwind CSS enables rapid UI development with a utility-first approach, while shadcn/ui components built on Radix UI primitives deliver accessible, composable interface elements. NextAuth.js integration provides OAuth capabilities, with token management utilities ready for secure communication with the backend. The development environment features hot module replacement, immediate error feedback, and integrated linting. Notable recent additions include a `Sidebar` component (`frontend/components/Sidebar.tsx`) for server and channel navigation.
 
 ### **Backend Services**
 
-The backend runs on NestJS, a progressive Node.js framework that brings structure and scalability to the API layer. JWT authentication is fully implemented using Passport strategies, with environment-based configuration management through @nestjs/config and Joi validation. Prisma ORM provides type-safe database access with SQLite for local development and PostgreSQL support for production. The codebase includes comprehensive testing infrastructure with Jest, featuring unit tests for authentication guards and integration tests for user endpoints. Protected routes are secured through NestJS Guards, ensuring only authenticated requests reach sensitive resources.
+The backend runs on NestJS, a progressive Node.js framework that brings structure and scalability to the API layer. JWT authentication is implemented using Passport strategies, with environment-based configuration managed via `@nestjs/config` and Joi validation. Prisma ORM provides type-safe database access with SQLite for local development and PostgreSQL support for production. The backend includes a comprehensive Jest test suite; current local runs show backend tests passing.
 
 ### **Shared Resources**
 
-A dedicated shared workspace contains common TypeScript interfaces-User, Message, Channel, and Server models-along with utility functions for date formatting, email validation, and text manipulation. This code is importable by both frontend and backend, ensuring consistency across the entire application stack.
+A dedicated shared workspace contains common TypeScript interfaces (User, Message, Channel, Server) and utility functions for date formatting, email validation, and text manipulation. This code is importable by both frontend and backend, ensuring consistency across the entire application stack.
 
 ---
 

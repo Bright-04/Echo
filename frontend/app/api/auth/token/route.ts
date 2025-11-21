@@ -14,19 +14,35 @@
  *   `process.env.NEXTAUTH_SECRET`. It fails fast if the token is missing.
  */
 
-import { NextResponse } from 'next/server';
+import { NextResponse, NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
+import jwt from 'jsonwebtoken';
 
 export async function GET(req: Request) {
   try {
-    // Request the raw compact JWT string so the frontend can send it
-    // as `Authorization: Bearer <token>` to backend APIs.
-    const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET, raw: true });
-    if (!token) {
+    // Get the decoded token payload from NextAuth. When NextAuth uses
+    // encrypted tokens, `raw: true` returns a JWE which the backend
+    // cannot verify with `jsonwebtoken.verify`. We therefore request
+    // the decoded payload (`raw: false`) and re-sign it into a compact
+    // JWS using the shared NEXTAUTH_SECRET so the backend can verify it.
+    // `getToken` expects a Next.js `NextRequest` or similar server-side request
+    // shape; cast the Web `Request` to `NextRequest` for the call.
+    const payload = await getToken({
+      req: req as unknown as NextRequest,
+      secret: process.env.NEXTAUTH_SECRET,
+      raw: false,
+    });
+    if (!payload) {
       return NextResponse.json({ ok: false, token: null }, { status: 401 });
     }
-    // Return the raw token string
-    return NextResponse.json({ ok: true, token });
+
+    try {
+      const secret = process.env.NEXTAUTH_SECRET || '';
+      const signed = jwt.sign(payload as object, secret);
+      return NextResponse.json({ ok: true, token: signed });
+    } catch (err) {
+      return NextResponse.json({ ok: false, error: 'Failed to sign token' }, { status: 500 });
+    }
   } catch (err) {
     return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
   }
