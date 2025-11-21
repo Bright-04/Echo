@@ -31,6 +31,12 @@ async function fetchJwt(): Promise<string | null> {
 export function useSocket(onMessage?: (msg: Message) => void) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const onMessageRef = useRef(onMessage);
+
+  // Keep the callback ref up to date
+  useEffect(() => {
+    onMessageRef.current = onMessage;
+  }, [onMessage]);
 
   useEffect(() => {
     let mounted = true;
@@ -78,7 +84,9 @@ export function useSocket(onMessage?: (msg: Message) => void) {
         });
 
         socket.on('message:new', (msg: Message) => {
-          if (mounted && onMessage) onMessage(msg);
+          if (mounted && onMessageRef.current) {
+            onMessageRef.current(msg);
+          }
         });
 
         socketRef.current = socket;
@@ -97,7 +105,7 @@ export function useSocket(onMessage?: (msg: Message) => void) {
         socketRef.current = null;
       }
     };
-  }, [onMessage]);
+  }, []);
 
   const joinChannel = (channelId: string) => {
     if (!socketRef.current) return;
