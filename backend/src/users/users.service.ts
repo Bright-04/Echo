@@ -12,7 +12,14 @@ export class UsersService {
   constructor(private prisma: PrismaService) {}
 
   async create(data: CreateUserDto) {
-    return this.prisma.user.create({ data });
+    // Use upsert to avoid throwing when a user with the same email
+    // already exists (create-or-return-existing). This makes the
+    // endpoint idempotent for client-side "create if missing" flows.
+    return this.prisma.user.upsert({
+      where: { email: data.email },
+      update: {},
+      create: data,
+    });
   }
 
   async findByEmail(email: string) {

@@ -7,13 +7,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
-    "check:auth": "node ./scripts/check-nextauth-config.mjs"
+    "check:auth": "node ./scripts/check-nextauth-config.mjs",
+    "test": "vitest"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "echo-monorepo": "file:..",
+    "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.548.0",
     "next": "^15.0.0",
     "next-auth": "^4.24.13",
@@ -23,12 +25,22 @@
   },
   "devDependencies": {
     "@shadcn/ui": "^0.0.4",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
     "@types/node": "^20.0.0",
     "@types/react": "^18.0.0",
     "autoprefixer": "^10.4.21",
+    "jsdom": "^27.2.0",
     "postcss": "^8.5.6",
     "rimraf": "^6.1.0",
     "tailwindcss": "^3.4.18",
-    "typescript": "5.5.4"
+    "typescript": "5.5.4",
+    "vitest": "^4.0.12"
+  },
+  "dependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
   }
 }
