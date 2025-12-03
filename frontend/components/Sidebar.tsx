@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/Button';
 import { Plus, ServerIcon, Hash, User, LogOut } from 'lucide-react';
@@ -14,6 +14,7 @@ type Server = { id: string; name: string };
 
 export default function Sidebar() {
   const router = useRouter();
+  const pathname = usePathname();
   const { data: session } = useSession();
   const [servers, setServers] = useState<Server[]>([]);
   const [channelsByServer, setChannelsByServer] = useState<Record<string, Channel[]>>({});
@@ -87,6 +88,17 @@ export default function Sidebar() {
     }
     return 'U';
   };
+
+  // Determine active server and channel from pathname
+  const activeServerId = pathname?.match(/\/servers\/([^/]+)/)?.[1];
+  const activeChannelId = pathname?.match(/\/channels\/([^/]+)/)?.[1];
+
+  // Find active server from active channel
+  const activeChannelServerId = activeChannelId
+    ? Object.entries(channelsByServer).find(([, channels]) =>
+        channels.some((c) => c.id === activeChannelId),
+      )?.[0]
+    : null;
 
   return (
     <aside className="w-64 min-h-screen border-r flex flex-col bg-background">
@@ -180,45 +192,57 @@ export default function Sidebar() {
               </Button>
             </li>
           )}
-          {servers.map((s) => (
-            <li key={s.id} className="group">
-              <div className="flex items-center justify-between mb-2">
-                <div
-                  className="flex items-center gap-2 font-medium cursor-pointer hover:text-primary transition-colors"
-                  onClick={() => router.push(`/servers/${s.id}`)}
-                >
-                  <ServerIcon className="h-4 w-4" />
-                  <span>{s.name}</span>
+          {servers.map((s) => {
+            const isActiveServer = activeServerId === s.id || activeChannelServerId === s.id;
+            return (
+              <li key={s.id} className="group">
+                <div className="flex items-center justify-between mb-2">
+                  <div
+                    className={`flex items-center gap-2 font-medium cursor-pointer hover:text-primary transition-colors ${
+                      isActiveServer ? 'text-primary font-semibold' : ''
+                    }`}
+                    onClick={() => router.push(`/servers/${s.id}`)}
+                  >
+                    <ServerIcon className="h-4 w-4" />
+                    <span>{s.name}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openCreateChannelDialog(s.id)}
+                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Create channel"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => openCreateChannelDialog(s.id)}
-                  className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                  title="Create channel"
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
-              <ul className="ml-6 space-y-1">
-                {(channelsByServer[s.id] ?? []).length === 0 ? (
-                  <li className="text-xs text-muted-foreground py-1">No channels yet</li>
-                ) : (
-                  (channelsByServer[s.id] ?? []).map((c) => (
-                    <li key={c.id} className="text-sm">
-                      <Link
-                        href={`/channels/${c.id}`}
-                        className="flex items-center gap-2 py-1 px-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors"
-                      >
-                        <Hash className="h-3 w-3" />
-                        {c.name}
-                      </Link>
-                    </li>
-                  ))
-                )}
-              </ul>
-            </li>
-          ))}
+                <ul className="ml-6 space-y-1">
+                  {(channelsByServer[s.id] ?? []).length === 0 ? (
+                    <li className="text-xs text-muted-foreground py-1">No channels yet</li>
+                  ) : (
+                    (channelsByServer[s.id] ?? []).map((c) => {
+                      const isActiveChannel = activeChannelId === c.id;
+                      return (
+                        <li key={c.id} className="text-sm">
+                          <Link
+                            href={`/channels/${c.id}`}
+                            className={`flex items-center gap-2 py-1 px-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors ${
+                              isActiveChannel
+                                ? 'bg-accent text-accent-foreground font-medium border-l-2 border-primary'
+                                : ''
+                            }`}
+                          >
+                            <Hash className="h-3 w-3" />
+                            {c.name}
+                          </Link>
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              </li>
+            );
+          })}
         </ul>
       </div>
 
