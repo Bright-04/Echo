@@ -284,9 +284,15 @@ The profile page is accessible via the user menu in the sidebar, which displays:
 The application includes a comprehensive sidebar (`/components/Sidebar.tsx`) for navigating servers and channels:
 
 - **Server List**: View all servers you've joined
+- **Active State Highlighting**: Current server and channel are visually highlighted with color and border accents
 - **Channel Organization**: Browse channels within each server
 - **Quick Actions**: Create new channels directly from the sidebar
 - **Browse Servers**: Discover and join new servers
+
+The sidebar automatically detects your current location and highlights:
+
+- Active server name in primary color with bold font
+- Active channel with accent background and primary color left border
 
 ### Real-Time Communication
 
