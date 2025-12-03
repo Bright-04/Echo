@@ -1,73 +1,66 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import type { Response } from 'supertest';
-import * as path from 'path';
-import * as fs from 'fs';
-import { PrismaModule } from '../src/prisma/prisma.module';
+import * as jwt from 'jsonwebtoken';
+import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { ServersModule } from '../src/servers/servers.module';
 
 describe('ServersController (e2e)', () => {
   let app: INestApplication;
-  const dbFile = path.join(__dirname, '..', 'tmp', 'servers-e2e.db');
+  let authToken: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = `file:${dbFile.replace(/\\/g, '/')}`;
-    fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+    // Environment loaded from .env.test via jest.setup.ts
 
     const moduleRef = await Test.createTestingModule({
-      imports: [PrismaModule, ServersModule],
+      imports: [AppModule],
     }).compile();
 
     const prisma = moduleRef.get(PrismaService);
-    // create required tables: User and Server
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS User (
-        id TEXT PRIMARY KEY,
-        email TEXT NOT NULL UNIQUE,
-        name TEXT,
-        avatarUrl TEXT,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
-
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS Server (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        ownerId TEXT NOT NULL,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
+    // Database schema already exists, no need to create tables
 
     // insert a user to reference as owner
     await prisma.$executeRawUnsafe(
-      `INSERT INTO User (id, email, name) VALUES ('owner-1', 'owner+e2e@example.com', 'Owner');`,
+      `INSERT INTO "User" (id, email, name) VALUES ('owner-1', 'owner+e2e@example.com', 'Owner');`,
+    );
+
+    // Generate JWT token for authentication
+    const secret = process.env.NEXTAUTH_SECRET!;
+    authToken = jwt.sign(
+      { sub: 'owner-1', user: { id: 'owner-1', email: 'owner+e2e@example.com' } },
+      secret,
+      { expiresIn: '1h' },
     );
 
     app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
     await app.init();
   });
 
   afterAll(async () => {
-    if (app) await app.close();
-    try {
-      fs.unlinkSync(dbFile);
-    } catch (e) {
-      // ignore cleanup errors
-      // eslint-disable-next-line no-console
-      console.debug('Could not remove e2e DB file:', (e as Error).message ?? e);
+    if (app) {
+      const prisma = app.get(PrismaService);
+      // Clean up test data (in reverse order of dependencies)
+      try {
+        await prisma.$executeRawUnsafe(
+          `TRUNCATE TABLE "server_members", "Server", "User" CASCADE;`,
+        );
+      } catch (e) {
+        // Ignore errors during cleanup
+      }
+      await app.close();
     }
   });
 
   it('POST /servers -> 201 and GET /servers/:id -> 200', async () => {
-    const payload = { name: `E2E Server ${Date.now()}`, ownerId: 'owner-1' };
+    const payload = { name: `E2E Server ${Date.now()}` };
 
     let serverId: string | undefined;
 
     await request(app.getHttpServer())
       .post('/servers')
+      .set('Authorization', `Bearer ${authToken}`)
       .send(payload)
       .expect(201)
       .then((res: Response) => {
@@ -80,6 +73,7 @@ describe('ServersController (e2e)', () => {
 
     await request(app.getHttpServer())
       .get(`/servers/${encodeURIComponent(serverId)}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
         expect(res.body).toBeDefined();
@@ -88,6 +82,7 @@ describe('ServersController (e2e)', () => {
 
     await request(app.getHttpServer())
       .get('/servers')
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
         expect(Array.isArray(res.body)).toBe(true);
@@ -99,10 +94,12 @@ describe('ServersController (e2e)', () => {
 
     await request(app.getHttpServer())
       .delete(`/servers/${encodeURIComponent(serverId)}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(204);
 
     await request(app.getHttpServer())
       .get(`/servers/${encodeURIComponent(serverId)}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(404);
   });
 });

@@ -12,8 +12,6 @@ import type { NextAuthOptions } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 import type { Session } from 'next-auth';
 
-type Credentials = { email?: string; password?: string };
-
 export function getAuthOptions(): NextAuthOptions {
   const { NEXTAUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_ID, GITHUB_SECRET } =
     process.env;
@@ -41,13 +39,13 @@ export function getAuthOptions(): NextAuthOptions {
     CredentialsProvider({
       name: 'Credentials',
       credentials: {
-        email: { label: 'Email', type: 'text', placeholder: 'you@example.com' },
+        username: { label: 'Username or Email', type: 'text', placeholder: 'admin' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials?: Credentials) {
-        console.log('[NextAuth] Credentials authorize called with:', credentials?.email);
+      async authorize(credentials?: Record<string, string>) {
+        console.log('[NextAuth] Credentials authorize called with:', credentials?.username);
 
-        if (!credentials || !credentials.email) {
+        if (!credentials || !credentials.username || !credentials.password) {
           console.log('[NextAuth] No credentials provided');
           return null;
         }
@@ -58,42 +56,34 @@ export function getAuthOptions(): NextAuthOptions {
         console.log('[NextAuth] Using backend URL:', backend);
 
         try {
-          // Try to find existing user
-          const getRes = await fetch(`${backend}/users/${encodeURIComponent(credentials.email)}`);
-          console.log('[NextAuth] GET user response:', getRes.status);
+          // Call backend auth endpoint to validate credentials
+          const authRes = await fetch(`${backend}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: credentials.username,
+              password: credentials.password,
+            }),
+          });
 
-          if (getRes.ok) {
-            const user = await getRes.json();
-            console.log('[NextAuth] Found existing user:', { id: user.id, email: user.email });
+          console.log('[NextAuth] Auth response:', authRes.status);
+
+          if (authRes.ok) {
+            const user = await authRes.json();
+            console.log('[NextAuth] Authentication successful:', {
+              id: user.id,
+              email: user.email,
+            });
             return { id: user.id, email: user.email, name: user.name };
           }
 
-          // If not found, create a lightweight user record (dev flow)
-          if (getRes.status === 404) {
-            console.log('[NextAuth] User not found, creating new user...');
-            const createRes = await fetch(`${backend}/users`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: credentials.email, name: undefined }),
-            });
-            console.log('[NextAuth] Create user response:', createRes.status);
-
-            if (createRes.ok) {
-              const created = await createRes.json();
-              console.log('[NextAuth] Created new user:', { id: created.id, email: created.email });
-              return { id: created.id, email: created.email, name: created.name };
-            } else {
-              const errorText = await createRes.text();
-              console.error('[NextAuth] Failed to create user:', errorText);
-            }
-          }
+          console.log('[NextAuth] Authentication failed');
+          return null;
         } catch (err) {
           // eslint-disable-next-line no-console
           console.error('[NextAuth] Credentials authorize error:', err);
+          return null;
         }
-
-        console.log('[NextAuth] Authorization failed, returning null');
-        return null;
       },
     }),
   );
