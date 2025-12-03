@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/Button';
-import { Plus, ServerIcon, Hash } from 'lucide-react';
+import { Plus, ServerIcon, Hash, User, LogOut } from 'lucide-react';
 import { authFetch } from '@/lib/apiClient';
 import { CreateChannelDialog } from './CreateChannelDialog';
 import type { Channel } from '@/lib/types';
@@ -13,6 +14,7 @@ type Server = { id: string; name: string };
 
 export default function Sidebar() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [servers, setServers] = useState<Server[]>([]);
   const [channelsByServer, setChannelsByServer] = useState<Record<string, Channel[]>>({});
   const [createChannelDialogOpen, setCreateChannelDialogOpen] = useState(false);
@@ -72,76 +74,153 @@ export default function Sidebar() {
     setCreateChannelDialogOpen(true);
   };
 
+  const getInitials = (name?: string | null, email?: string | null) => {
+    if (name) {
+      const parts = name.split(' ');
+      if (parts.length >= 2) {
+        return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+      }
+      return name.substring(0, 2).toUpperCase();
+    }
+    if (email) {
+      return email.substring(0, 2).toUpperCase();
+    }
+    return 'U';
+  };
+
   return (
-    <aside className="w-64 min-h-screen border-r p-4 bg-background">
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold">Servers</h3>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => router.push('/servers')}
-          className="h-8 w-8 p-0"
-          title="Browse servers"
-        >
-          <Plus className="h-4 w-4" />
-        </Button>
+    <aside className="w-64 min-h-screen border-r flex flex-col bg-background">
+      {/* User Profile Section */}
+      <div className="p-4 border-b">
+        {session?.user ? (
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+              {session.user.image ? (
+                <img
+                  src={session.user.image}
+                  alt="Avatar"
+                  className="w-10 h-10 rounded-full object-cover"
+                />
+              ) : (
+                <span className="text-sm font-semibold text-primary">
+                  {getInitials(session.user.name, session.user.email)}
+                </span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">
+                {session.user.name || session.user.email}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">{session.user.email}</p>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/api/auth/signin')}
+              className="w-full"
+            >
+              Sign In
+            </Button>
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push('/profile')}
+            className="flex-1"
+            title="Profile"
+          >
+            <User className="h-4 w-4" />
+          </Button>
+          {session?.user && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push('/api/auth/signout')}
+              className="flex-1"
+              title="Sign Out"
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
       </div>
 
-      <ul className="space-y-4">
-        {servers.length === 0 && (
-          <li className="text-sm text-muted-foreground py-4 text-center">
-            <ServerIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p>No servers yet</p>
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => router.push('/servers')}
-              className="mt-2"
-            >
-              Browse servers
-            </Button>
-          </li>
-        )}
-        {servers.map((s) => (
-          <li key={s.id} className="group">
-            <div className="flex items-center justify-between mb-2">
-              <div
-                className="flex items-center gap-2 font-medium cursor-pointer hover:text-primary transition-colors"
-                onClick={() => router.push(`/servers/${s.id}`)}
-              >
-                <ServerIcon className="h-4 w-4" />
-                <span>{s.name}</span>
-              </div>
+      {/* Servers Section */}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold">Servers</h3>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push('/servers')}
+            className="h-8 w-8 p-0"
+            title="Browse servers"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <ul className="space-y-4">
+          {servers.length === 0 && (
+            <li className="text-sm text-muted-foreground py-4 text-center">
+              <ServerIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p>No servers yet</p>
               <Button
-                variant="ghost"
+                variant="link"
                 size="sm"
-                onClick={() => openCreateChannelDialog(s.id)}
-                className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                title="Create channel"
+                onClick={() => router.push('/servers')}
+                className="mt-2"
               >
-                <Plus className="h-3 w-3" />
+                Browse servers
               </Button>
-            </div>
-            <ul className="ml-6 space-y-1">
-              {(channelsByServer[s.id] ?? []).length === 0 ? (
-                <li className="text-xs text-muted-foreground py-1">No channels yet</li>
-              ) : (
-                (channelsByServer[s.id] ?? []).map((c) => (
-                  <li key={c.id} className="text-sm">
-                    <Link
-                      href={`/channels/${c.id}`}
-                      className="flex items-center gap-2 py-1 px-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors"
-                    >
-                      <Hash className="h-3 w-3" />
-                      {c.name}
-                    </Link>
-                  </li>
-                ))
-              )}
-            </ul>
-          </li>
-        ))}
-      </ul>
+            </li>
+          )}
+          {servers.map((s) => (
+            <li key={s.id} className="group">
+              <div className="flex items-center justify-between mb-2">
+                <div
+                  className="flex items-center gap-2 font-medium cursor-pointer hover:text-primary transition-colors"
+                  onClick={() => router.push(`/servers/${s.id}`)}
+                >
+                  <ServerIcon className="h-4 w-4" />
+                  <span>{s.name}</span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => openCreateChannelDialog(s.id)}
+                  className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                  title="Create channel"
+                >
+                  <Plus className="h-3 w-3" />
+                </Button>
+              </div>
+              <ul className="ml-6 space-y-1">
+                {(channelsByServer[s.id] ?? []).length === 0 ? (
+                  <li className="text-xs text-muted-foreground py-1">No channels yet</li>
+                ) : (
+                  (channelsByServer[s.id] ?? []).map((c) => (
+                    <li key={c.id} className="text-sm">
+                      <Link
+                        href={`/channels/${c.id}`}
+                        className="flex items-center gap-2 py-1 px-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors"
+                      >
+                        <Hash className="h-3 w-3" />
+                        {c.name}
+                      </Link>
+                    </li>
+                  ))
+                )}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       {/* Create Channel Dialog */}
       {selectedServerId && (
