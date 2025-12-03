@@ -1,94 +1,65 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import type { Response } from 'supertest';
-import * as path from 'path';
-import * as fs from 'fs';
-import { PrismaModule } from '../src/prisma/prisma.module';
+import * as jwt from 'jsonwebtoken';
+import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { ServersModule } from '../src/servers/servers.module';
-import { ChannelsModule } from '../src/channels/channels.module';
-import { MessagesModule } from '../src/messages/messages.module';
 
-describe('Channels & Messages (e2e)', () => {
+describe('ChannelsController & MessagesController (e2e)', () => {
   let app: INestApplication;
-  const dbFile = path.join(__dirname, '..', 'tmp', 'channels-messages-e2e.db');
+  let authToken: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = `file:${dbFile.replace(/\\/g, '/')}`;
-    fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+    // Environment loaded from .env.test via jest.setup.ts
 
     const moduleRef = await Test.createTestingModule({
-      imports: [PrismaModule, ServersModule, ChannelsModule, MessagesModule],
+      imports: [AppModule],
     }).compile();
 
     const prisma = moduleRef.get(PrismaService);
-    // create tables
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS User (
-        id TEXT PRIMARY KEY,
-        email TEXT NOT NULL UNIQUE,
-        name TEXT,
-        avatarUrl TEXT,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
-
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS Server (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        ownerId TEXT NOT NULL,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
-
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS Channel (
-        id TEXT PRIMARY KEY,
-        serverId TEXT NOT NULL,
-        name TEXT NOT NULL,
-        type TEXT NOT NULL DEFAULT ('text'),
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
-
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS Message (
-        id TEXT PRIMARY KEY,
-        channelId TEXT NOT NULL,
-        authorId TEXT,
-        content TEXT NOT NULL,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
+    // Database schema already exists, no need to create tables
 
     // insert a user to reference as owner
     await prisma.$executeRawUnsafe(
-      `INSERT INTO User (id, email, name) VALUES ('owner-chan-1', 'owner+chan@example.com', 'OwnerChan');`,
+      `INSERT INTO "User" (id, email, name) VALUES ('owner-chan-1', 'owner+chan@example.com', 'OwnerChan');`,
+    );
+
+    // Generate JWT token for authentication
+    const secret = process.env.NEXTAUTH_SECRET!;
+    authToken = jwt.sign(
+      { sub: 'owner-chan-1', user: { id: 'owner-chan-1', email: 'owner+chan@example.com' } },
+      secret,
+      { expiresIn: '1h' },
     );
 
     app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
     await app.init();
   });
 
   afterAll(async () => {
-    if (app) await app.close();
-    try {
-      fs.unlinkSync(dbFile);
-    } catch (e) {
-      // ignore cleanup errors
-      // eslint-disable-next-line no-console
-      console.debug('Could not remove e2e DB file:', (e as Error).message ?? e);
+    if (app) {
+      const prisma = app.get(PrismaService);
+      // Clean up test data
+      try {
+        await prisma.$executeRawUnsafe(
+          `TRUNCATE TABLE "Message", "Channel", "server_members", "Server", "User" CASCADE;`,
+        );
+      } catch (e) {
+        // Ignore errors during cleanup
+      }
+      await app.close();
     }
   });
 
   it('Create server -> channel -> messages lifecycle', async () => {
-    const serverPayload = { name: `Server ${Date.now()}`, ownerId: 'owner-chan-1' };
+    const serverPayload = { name: `Server ${Date.now()}` };
     let serverId: string | undefined;
 
     await request(app.getHttpServer())
       .post('/servers')
+      .set('Authorization', `Bearer ${authToken}`)
       .send(serverPayload)
       .expect(201)
       .then((res: Response) => {
@@ -103,6 +74,7 @@ describe('Channels & Messages (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/channels')
+      .set('Authorization', `Bearer ${authToken}`)
       .send(channelPayload)
       .expect(201)
       .then((res: Response) => {
@@ -117,6 +89,7 @@ describe('Channels & Messages (e2e)', () => {
 
     await request(app.getHttpServer())
       .post(`/channels/${encodeURIComponent(channelId)}/messages`)
+      .set('Authorization', `Bearer ${authToken}`)
       .send(msgPayload)
       .expect(201)
       .then((res: Response) => {
@@ -129,6 +102,7 @@ describe('Channels & Messages (e2e)', () => {
 
     await request(app.getHttpServer())
       .get(`/channels/${encodeURIComponent(channelId)}/messages`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
         expect(Array.isArray(res.body)).toBe(true);
@@ -140,10 +114,12 @@ describe('Channels & Messages (e2e)', () => {
 
     await request(app.getHttpServer())
       .delete(`/messages/${encodeURIComponent(msgId)}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(204);
 
     await request(app.getHttpServer())
       .get(`/channels/${encodeURIComponent(channelId)}/messages`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
         const found = res.body.find(

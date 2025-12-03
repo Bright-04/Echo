@@ -1,50 +1,53 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import type { Response } from 'supertest';
-import * as path from 'path';
-import * as fs from 'fs';
-import { PrismaModule } from '../src/prisma/prisma.module';
+import * as jwt from 'jsonwebtoken';
+import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { UsersModule } from '../src/users/users.module';
 
 describe('UsersController (e2e)', () => {
   let app: INestApplication;
-  const dbFile = path.join(__dirname, '..', 'tmp', 'e2e.db');
+  let authToken: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = `file:${dbFile.replace(/\\/g, '/')}`;
-    fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+    // Environment loaded from .env.test via jest.setup.ts
 
     const moduleRef = await Test.createTestingModule({
-      imports: [PrismaModule, UsersModule],
+      imports: [AppModule],
     }).compile();
 
     // create table
     const prisma = moduleRef.get(PrismaService);
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS User (
-        id TEXT PRIMARY KEY,
-        email TEXT NOT NULL UNIQUE,
-        name TEXT,
-        avatarUrl TEXT,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
+    // Database schema already exists, no need to create tables
+
+    // Create a test user and generate token
+    await prisma.user.create({
+      data: { id: 'test-user-1', email: 'test@example.com', name: 'Test User' },
+    });
+
+    const secret = process.env.NEXTAUTH_SECRET!;
+    authToken = jwt.sign(
+      { sub: 'test-user-1', user: { id: 'test-user-1', email: 'test@example.com' } },
+      secret,
+      { expiresIn: '1h' },
     );
 
     app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true }));
     await app.init();
   });
 
   afterAll(async () => {
-    if (app) await app.close();
-    try {
-      fs.unlinkSync(dbFile);
-    } catch (e) {
-      // best-effort cleanup — ignore errors when removing the test DB
-      // log at debug level so failures are visible during development
-      // eslint-disable-next-line no-console
-      console.debug('Could not remove e2e DB file:', (e as Error).message ?? e);
+    if (app) {
+      const prisma = app.get(PrismaService);
+      // Clean up test data
+      try {
+        await prisma.$executeRawUnsafe(`TRUNCATE TABLE "User" CASCADE;`);
+      } catch (e) {
+        // Ignore errors during cleanup
+      }
+      await app.close();
     }
   });
 
@@ -54,6 +57,7 @@ describe('UsersController (e2e)', () => {
 
     await request(app.getHttpServer())
       .post('/users')
+      .set('Authorization', `Bearer ${authToken}`)
       .send(payload)
       .expect(201)
       .then((res: Response) => {
@@ -63,31 +67,31 @@ describe('UsersController (e2e)', () => {
 
     await request(app.getHttpServer())
       .get(`/users/${encodeURIComponent(email)}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
         expect(res.body).toBeDefined();
         expect(res.body.email).toBe(email);
       });
 
-    // list users and expect our created user to be present
+    // GET /users returns current user's profile
     await request(app.getHttpServer())
       .get('/users')
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
-        expect(Array.isArray(res.body)).toBe(true);
-        const found = res.body.find(
-          (u: Record<string, unknown>) => (u as { email?: string }).email === email,
-        );
-        expect(found).toBeDefined();
+        expect(res.body).toBeDefined();
+        expect(res.body.email).toBe('test@example.com'); // The auth token user
       });
 
-    // delete the user and ensure it's gone
+    // Users can only delete their own account, so test deleting the authenticated user
     await request(app.getHttpServer())
-      .delete(`/users/${encodeURIComponent(email)}`)
+      .delete(`/users/${encodeURIComponent('test@example.com')}`)
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(204);
 
     await request(app.getHttpServer())
-      .get(`/users/${encodeURIComponent(email)}`)
+      .get(`/users/${encodeURIComponent('test@example.com')}`)
       .expect(404);
   });
 });

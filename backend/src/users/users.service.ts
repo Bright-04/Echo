@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type CreateUserDto = {
@@ -24,6 +25,25 @@ export class UsersService {
 
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({ where: { email } });
+  }
+
+  async findByUsername(username: string) {
+    return this.prisma.user.findUnique({ where: { username } });
+  }
+
+  async findByEmailOrUsername(identifier: string) {
+    // Try to find by username first, then by email
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ username: identifier }, { email: identifier }],
+      },
+    });
+    return user;
+  }
+
+  async validatePassword(user: { password?: string | null }, password: string): Promise<boolean> {
+    if (!user.password) return false;
+    return bcrypt.compare(password, user.password);
   }
 
   async findById(id: string) {

@@ -17,6 +17,8 @@ describe('Invites (e2e)', () => {
   let serverId: string;
 
   beforeAll(async () => {
+    // Use main echo database
+    process.env.DATABASE_URL = `postgresql://echo:echo@localhost:5432/echo?schema=public`;
     // Force production mode to enable RBAC checks
     process.env.NODE_ENV = 'production';
 

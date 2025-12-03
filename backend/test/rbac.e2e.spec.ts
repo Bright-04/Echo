@@ -38,6 +38,7 @@ describe('RBAC (e2e)', () => {
   let outsiderToken: string;
 
   beforeAll(async () => {
+    process.env.DATABASE_URL = `postgresql://echo:echo@localhost:5432/echo?schema=public`;
     process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'test-secret';
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
