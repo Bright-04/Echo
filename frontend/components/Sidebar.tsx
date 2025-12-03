@@ -130,6 +130,14 @@ export default function Sidebar() {
 
   return (
     <aside className="w-64 min-h-screen border-r flex flex-col bg-background">
+      {/* Brand / Home Link */}
+      <div className="px-4 py-3 border-b">
+        <Link href="/" aria-label="Go to Echo homepage" className="inline-flex items-center gap-2">
+          <span className="text-2xl font-black tracking-widest select-none bg-clip-text text-transparent bg-gradient-to-r from-primary to-indigo-500">
+            ECHO
+          </span>
+        </Link>
+      </div>
       {/* User Profile Section */}
       <div className="p-4 border-b">
         {session?.user ? (
