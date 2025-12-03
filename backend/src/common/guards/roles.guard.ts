@@ -45,6 +45,14 @@ export class RolesGuard implements CanActivate {
       (jwtUser.user && typeof jwtUser.user === 'object'
         ? (jwtUser.user as Record<string, unknown>).id
         : null);
+
+    console.log('RolesGuard: JWT user payload', {
+      sub: jwtUser.sub,
+      email: jwtUser.email,
+      userObject: jwtUser.user,
+      extractedUserId: userId,
+    });
+
     if (!userId || typeof userId !== 'string') {
       throw new ForbiddenException('User ID not found in token');
     }
@@ -59,6 +67,14 @@ export class RolesGuard implements CanActivate {
     // Query ServerMember for user's role in this server
     const membership = await this.prisma.serverMember.findUnique({
       where: { userId_serverId: { userId, serverId } },
+    });
+
+    console.log('RolesGuard: Checking permissions', {
+      userId,
+      serverId,
+      requiredRoles,
+      membershipFound: !!membership,
+      userRole: membership?.role,
     });
 
     if (!membership) {

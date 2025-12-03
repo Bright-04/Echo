@@ -417,6 +417,49 @@ GitHub Actions workflows automatically validate code quality and run tests befor
 - Verify `NEXTAUTH_SECRET` matches between frontend and backend `.env` files
 - Check backend logs for WebSocket connection errors
 
+#### Problem: Sign in button does nothing
+
+- The app uses NextAuth.js - clicking "Sign In" should redirect to the authentication page
+- If nothing happens, check browser console for JavaScript errors
+- Verify NextAuth is properly configured in `frontend/lib/auth.ts`
+- Try clearing browser cache and cookies for localhost
+
+#### Problem: "Unauthorized" when accessing /servers page while logged in
+
+This usually means the JWT token is not being generated or sent properly. Follow these debugging steps:
+
+1. **Check Token Generation**:
+   - Visit `/api/auth/token` in your browser
+   - Should return `{"ok":true,"token":"eyJ..."}`
+   - If you get `{"ok":false,"token":null}`, your **session is invalid** - sign in again
+   - This is the most common cause of "Unauthorized" errors
+
+2. **Verify Environment Variables**:
+   - Check `NEXTAUTH_SECRET` is set in `frontend/.env.local`
+   - Must be the same value in both frontend and backend `.env` files
+   - Generate a new secret: `openssl rand -base64 32`
+
+3. **Check Browser Console**:
+   - Look for messages like "authFetch: No JWT token available"
+   - Look for "authFetch: Request failed with 401" messages
+   - These logs will help identify where the authentication is failing
+
+4. **Test Backend Directly**:
+   - Try `curl http://localhost:4000/servers` (should return 401)
+   - Try with token: `curl -H "Authorization: Bearer YOUR_TOKEN" http://localhost:4000/servers`
+   - This confirms the backend authentication is working
+
+5. **Clear and Refresh**:
+   - Sign out and sign back in to get a fresh session
+   - Clear browser cookies for localhost
+   - Restart both frontend and backend servers
+
+#### Problem: Can see servers/data before logging in
+
+- This has been fixed - sidebar and protected pages now only load data when authenticated
+- If you still see data, refresh the page to clear cached state
+- Check that `useSession` hook is properly detecting authentication status
+
 #### Problem: "401 Unauthorized" errors
 
 - Sign out and sign in again to refresh your JWT token

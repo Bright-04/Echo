@@ -1,9 +1,14 @@
+'use client';
+
 import React from 'react';
 import Link from 'next/link';
+import { useSession, signIn } from 'next-auth/react';
 import { Button } from '@/components/ui/Button';
-import { ServerIcon, Plus, Link2 } from 'lucide-react';
+import { ServerIcon, Plus, Link2, LogIn } from 'lucide-react';
 
 export default function Home() {
+  const { data: session } = useSession();
+
   return (
     <main className="flex flex-col items-center justify-center min-h-screen bg-background p-8">
       <div className="text-center max-w-3xl">
@@ -20,18 +25,28 @@ export default function Home() {
 
         {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
-          <Link href="/servers">
-            <Button size="lg" className="w-full sm:w-auto">
-              <ServerIcon className="mr-2 h-5 w-5" />
-              Browse Servers
+          {!session?.user && (
+            <Button size="lg" onClick={() => signIn()} className="w-full sm:w-auto">
+              <LogIn className="mr-2 h-5 w-5" />
+              Sign In to Get Started
             </Button>
-          </Link>
-          <Link href="/join">
-            <Button size="lg" variant="outline" className="w-full sm:w-auto">
-              <Link2 className="mr-2 h-5 w-5" />
-              Join Server
-            </Button>
-          </Link>
+          )}
+          {session?.user && (
+            <>
+              <Link href="/servers">
+                <Button size="lg" className="w-full sm:w-auto">
+                  <ServerIcon className="mr-2 h-5 w-5" />
+                  Browse Servers
+                </Button>
+              </Link>
+              <Link href="/join">
+                <Button size="lg" variant="outline" className="w-full sm:w-auto">
+                  <Link2 className="mr-2 h-5 w-5" />
+                  Join Server
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Features */}

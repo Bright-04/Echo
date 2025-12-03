@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useSession, signIn, signOut } from 'next-auth/react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Plus, ServerIcon, Hash, User, LogOut } from 'lucide-react';
 import { authFetch } from '@/lib/apiClient';
@@ -26,9 +27,27 @@ export default function Sidebar() {
     let mounted = true;
 
     async function load() {
+      // Only load servers if user is authenticated
+      if (!session?.user) {
+        setServers([]);
+        setChannelsByServer({});
+        return;
+      }
+
       try {
         const sres = await authFetch(`${backend}/servers`);
-        if (!sres.ok) return;
+        if (!sres.ok) {
+          if (sres.status === 401) {
+            toast.error('Session expired', {
+              description: 'Please sign out and sign back in to continue.',
+              action: {
+                label: 'Sign Out',
+                onClick: () => signOut(),
+              },
+            });
+          }
+          return;
+        }
         const sv: Server[] = await sres.json();
         if (!mounted) return;
         setServers(sv);
@@ -53,6 +72,15 @@ export default function Sidebar() {
       } catch (e) {
         // eslint-disable-next-line no-console
         console.error('Sidebar load error', e);
+        if (e instanceof Error && e.message.includes('401')) {
+          toast.error('Authentication failed', {
+            description: 'Your session may have expired. Please sign in again.',
+            action: {
+              label: 'Sign In',
+              onClick: () => signIn(),
+            },
+          });
+        }
       }
     }
 
@@ -60,7 +88,7 @@ export default function Sidebar() {
     return () => {
       mounted = false;
     };
-  }, [backend]);
+  }, [backend, session]);
 
   const handleChannelCreated = (channel: Channel) => {
     setChannelsByServer((prev) => ({
@@ -139,12 +167,7 @@ export default function Sidebar() {
           </div>
         ) : (
           <div className="mb-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push('/api/auth/signin')}
-              className="w-full"
-            >
+            <Button variant="outline" size="sm" onClick={() => signIn()} className="w-full">
               Sign In
             </Button>
           </div>
@@ -156,6 +179,7 @@ export default function Sidebar() {
             onClick={() => router.push('/profile')}
             className="flex-1 hover:bg-accent"
             title="View profile and settings"
+            disabled={!session?.user}
           >
             <User className="h-4 w-4" />
             <span className="sr-only">Profile</span>
@@ -164,7 +188,7 @@ export default function Sidebar() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => router.push('/api/auth/signout')}
+              onClick={() => signOut()}
               className="flex-1 hover:bg-destructive/10 hover:text-destructive"
               title="Sign out of your account"
             >

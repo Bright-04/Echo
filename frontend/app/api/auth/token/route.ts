@@ -38,10 +38,22 @@ export async function GET(req: Request) {
 
     try {
       const secret = process.env.NEXTAUTH_SECRET || '';
-      const signed = jwt.sign(payload as object, secret);
+      // Sign with explicit algorithm and options to match backend expectations
+      const signed = jwt.sign(payload as object, secret, {
+        algorithm: 'HS256',
+        // Don't set expiresIn here since payload already has exp from NextAuth
+      });
       return NextResponse.json({ ok: true, token: signed });
     } catch (err) {
-      return NextResponse.json({ ok: false, error: 'Failed to sign token' }, { status: 500 });
+      console.error('Failed to sign token:', err);
+      return NextResponse.json(
+        {
+          ok: false,
+          error: 'Failed to sign token',
+          details: err instanceof Error ? err.message : String(err),
+        },
+        { status: 500 },
+      );
     }
   } catch (err) {
     return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });

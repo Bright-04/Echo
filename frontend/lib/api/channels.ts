@@ -22,9 +22,25 @@ export async function createChannel(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ message: 'Failed to create channel' }));
-    throw new Error(error.message || 'Failed to create channel');
-  }
+    const errorMessage = error.message || 'Failed to create channel';
 
+    // Add more context for 403 errors
+    if (response.status === 403) {
+      console.error('Channel creation forbidden:', errorMessage);
+
+      if (errorMessage.includes('not a member')) {
+        throw new Error(
+          'You are not a member of this server. Please join the server first or create your own.',
+        );
+      }
+
+      throw new Error(
+        `Permission denied: ${errorMessage}. You need to be an owner or admin of this server.`,
+      );
+    }
+
+    throw new Error(errorMessage);
+  }
   return response.json();
 }
 

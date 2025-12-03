@@ -38,6 +38,32 @@
         "@typescript-eslint/ban-ts-comment": "off",
         "@typescript-eslint/triple-slash-reference": "off"
       }
+    },
+    {
+      "files": [
+        "backend/test/**/*.{js,ts}",
+        "backend/**/*.spec.{js,ts}",
+        "backend/**/*.test.{js,ts}"
+      ],
+      "env": {
+        "jest": true
+      },
+      "rules": {
+        "@typescript-eslint/no-var-requires": "off",
+        "no-undef": "off"
+      }
+    },
+    {
+      "files": ["frontend/**/*.{jsx,tsx}"],
+      "rules": {
+        "react/react-in-jsx-scope": "off"
+      }
+    },
+    {
+      "files": ["backend/scripts/**/*.js"],
+      "rules": {
+        "@typescript-eslint/no-var-requires": "off"
+      }
     }
   ]
 }
