@@ -6,6 +6,9 @@ export type CreateUserDto = {
   email: string;
   name?: string | null;
   avatarUrl?: string | null;
+  username?: string;
+  password?: string;
+  isAdmin?: boolean;
 };
 
 @Injectable()
@@ -20,6 +23,26 @@ export class UsersService {
       where: { email: data.email },
       update: {},
       create: data,
+    });
+  }
+
+  async createWithPassword(data: {
+    email: string;
+    username: string;
+    password: string;
+    name?: string;
+  }) {
+    // Hash password before storing
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    return this.prisma.user.create({
+      data: {
+        email: data.email,
+        username: data.username,
+        password: hashedPassword,
+        name: data.name || data.username,
+        isAdmin: false,
+      },
     });
   }
 

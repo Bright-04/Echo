@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useSession, signIn } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import { Button } from '@/components/ui/Button';
 import { ServerIcon, Plus, Link2, LogIn } from 'lucide-react';
 
@@ -26,10 +26,12 @@ export default function Home() {
         {/* CTA Buttons */}
         <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
           {!session?.user && (
-            <Button size="lg" onClick={() => signIn()} className="w-full sm:w-auto">
-              <LogIn className="mr-2 h-5 w-5" />
-              Sign In to Get Started
-            </Button>
+            <Link href="/signin">
+              <Button size="lg" className="w-full sm:w-auto">
+                <LogIn className="mr-2 h-5 w-5" />
+                Sign In to Get Started
+              </Button>
+            </Link>
           )}
           {session?.user && (
             <>

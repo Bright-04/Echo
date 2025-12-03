@@ -73,8 +73,15 @@ export function getAuthOptions(): NextAuthOptions {
             console.log('[NextAuth] Authentication successful:', {
               id: user.id,
               email: user.email,
+              username: user.username,
             });
-            return { id: user.id, email: user.email, name: user.name };
+            return {
+              id: user.id,
+              email: user.email,
+              name: user.name || user.username,
+              username: user.username,
+              isAdmin: user.isAdmin,
+            };
           }
 
           console.log('[NextAuth] Authentication failed');
@@ -158,12 +165,19 @@ export function getAuthOptions(): NextAuthOptions {
           token.email = user.email ?? token.email;
           token.name = user.name ?? token.name;
 
-          const t = token as JWT & { user?: { name?: string; email?: string; image?: string } };
+          const t = token as JWT & {
+            user?: { name?: string; email?: string; image?: string; username?: string };
+            username?: string;
+            isAdmin?: boolean;
+          };
           t.user = {
             name: user.name ?? undefined,
             email: user.email ?? undefined,
             image: user.image ?? undefined,
+            username: (user as { username?: string }).username ?? undefined,
           };
+          t.username = (user as { username?: string }).username;
+          t.isAdmin = (user as { isAdmin?: boolean }).isAdmin;
 
           console.log('[NextAuth JWT] Token created with sub:', token.sub);
           return t;
@@ -176,9 +190,15 @@ export function getAuthOptions(): NextAuthOptions {
         console.log('[NextAuth Session] Callback called. Token sub:', token.sub);
 
         // Merge token.user into session.user for easy access on the client
-        const t = token as JWT & { user?: { name?: string; email?: string; image?: string } };
+        const t = token as JWT & {
+          user?: { name?: string; email?: string; image?: string; username?: string };
+          username?: string;
+          isAdmin?: boolean;
+        };
         if (t.user) {
           session.user = { ...(session.user ?? {}), ...t.user } as Session['user'];
+          (session.user as { username?: string; isAdmin?: boolean }).username = t.username;
+          (session.user as { username?: string; isAdmin?: boolean }).isAdmin = t.isAdmin;
           console.log('[NextAuth Session] Session user set:', session.user?.email);
         }
         return session;
