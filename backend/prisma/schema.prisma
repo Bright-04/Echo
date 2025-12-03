@@ -27,6 +27,7 @@ model User {
   ownedServers  Server[]       @relation("ServerOwner")
   serverMembers ServerMember[]
   invites       ServerInvite[]
+  messages      Message[]      @relation("MessageAuthor")
 }
 
 model Server {
@@ -89,6 +90,7 @@ model Message {
   channelId String
   channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
   authorId  String?
+  author    User?    @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   content   String
   createdAt DateTime @default(now())
 
