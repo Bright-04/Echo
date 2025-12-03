@@ -249,6 +249,54 @@ Both services will run with hot module replacement, automatically reloading when
 
 ---
 
+## ✨ Features
+
+### User Profile Management
+
+Access your profile at `/profile` to manage your account settings. The profile page provides:
+
+- **Avatar Display**: Profile picture placeholder with initials fallback (avatar upload coming soon)
+- **Email Display**: Your registered email address (read-only)
+- **Display Name**: Edit and save your display name
+- **Member Since**: View your account creation date
+- **Sign Out**: Quick access to sign out of your account
+
+The profile page is accessible via the user menu in the sidebar, which displays:
+
+- Your avatar and display name
+- Profile button to access account settings
+- Sign out button for quick logout
+
+### Server & Channel Navigation
+
+The application includes a comprehensive sidebar (`/components/Sidebar.tsx`) for navigating servers and channels:
+
+- **Server List**: View all servers you've joined
+- **Channel Organization**: Browse channels within each server
+- **Quick Actions**: Create new channels directly from the sidebar
+- **Browse Servers**: Discover and join new servers
+
+### Real-Time Communication
+
+The platform supports real-time messaging through WebSocket connections:
+
+- Join channels and participate in conversations
+- Send and receive messages instantly
+- Connection status indicators
+- Typing indicators and presence awareness
+
+### Loading States & Error Handling
+
+The UI provides comprehensive feedback for all operations:
+
+- **Loading Skeletons**: Shimmer effects while content loads
+- **Error Alerts**: Clear error messages with retry buttons
+- **Empty States**: Helpful guidance when content is missing
+- **Toast Notifications**: Success/error feedback for actions
+- **Automatic Retry**: Failed network requests retry with exponential backoff
+
+---
+
 ## 💻 Development Workflow
 
 ### Code Quality Standards
@@ -321,6 +369,72 @@ The frontend is optimized for deployment to Vercel with Next.js 15's built-in op
 ### CI/CD Pipeline
 
 GitHub Actions workflows automatically validate code quality and run tests before merging. The pipeline ensures all changes meet project standards before they reach the main branch.
+
+---
+
+## 🔧 Troubleshooting
+
+### Common Issues and Solutions
+
+#### Problem: "Failed to fetch" or network errors
+
+- Verify backend is running: `curl http://localhost:4000/health`
+- Check `NEXT_PUBLIC_BACKEND_URL` in `frontend/.env.local` matches your backend URL
+- Ensure no firewall is blocking ports 3000 (frontend) or 4000 (backend)
+- Review browser console for CORS errors
+
+#### Problem: WebSocket not connecting / "Disconnected" status
+
+- Ensure you're signed in: WebSocket requires authentication
+- Check JWT token is valid: visit `/api/auth/token` to verify token generation
+- Verify `NEXTAUTH_SECRET` matches between frontend and backend `.env` files
+- Check backend logs for WebSocket connection errors
+
+#### Problem: "401 Unauthorized" errors
+
+- Sign out and sign in again to refresh your JWT token
+- Verify `NEXTAUTH_SECRET` is set correctly in both frontend and backend
+- Check that backend JWT strategy is configured with the same secret
+- Ensure your session hasn't expired
+
+#### Problem: Database connection errors
+
+- Verify PostgreSQL is running: `docker ps` should show `postgres` container
+- Check `DATABASE_URL` in `backend/.env` points to correct database
+- Run migrations: `cd backend && npm run prisma:migrate:dev`
+- Verify database credentials are correct
+
+#### Problem: OAuth sign-in not working
+
+- Ensure OAuth credentials are set in `frontend/.env.local`
+- Verify callback URLs in OAuth provider settings match your `NEXTAUTH_URL`
+- Check that `NEXTAUTH_URL` is set correctly (e.g., `http://localhost:3000`)
+- Review NextAuth configuration in `frontend/app/api/auth/[...nextauth]/route.ts`
+
+#### Problem: Build fails with TypeScript errors
+
+- Run `npm install` in the root directory to ensure all dependencies are installed
+- Clear Next.js cache: `rm -rf .next` in frontend directory
+- Verify TypeScript version matches project requirements
+- Check for missing type definitions: `npm install --save-dev @types/node @types/react`
+
+### Error Handling Best Practices
+
+The application implements comprehensive error handling:
+
+- **Network errors**: Automatic retry with exponential backoff (up to 2 retries)
+- **API errors**: User-friendly error messages with retry buttons
+- **Loading states**: Skeleton loaders and loading spinners for better UX
+- **Toast notifications**: Real-time feedback for user actions using Sonner
+
+### Getting Help
+
+If you encounter issues not covered here:
+
+1. Check the [GitHub Issues](https://github.com/Bright-04/Echo/issues) for similar problems
+2. Review application logs in browser console and terminal
+3. Verify all environment variables are set correctly
+4. Ensure you're using the correct Node.js version (20.x)
 
 ---
 
