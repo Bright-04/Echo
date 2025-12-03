@@ -175,7 +175,12 @@ export default function Sidebar() {
           </div>
         ) : (
           <div className="mb-3">
-            <Button variant="outline" size="sm" onClick={() => signIn()} className="w-full">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/signin')}
+              className="w-full"
+            >
               Sign In
             </Button>
           </div>
