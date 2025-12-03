@@ -195,11 +195,11 @@ PORT=4000
 Frontend environment variables are required for authentication and API communication. Create `frontend/.env.local`:
 
 ```env
-# Frontend API Connection
-NEXT_PUBLIC_BACKEND_URL=http://localhost:4000  # Backend API base URL (client-side)
+# Frontend API Connection (Required)
+NEXT_PUBLIC_BACKEND_URL=http://localhost:4000  # Backend API base URL (client-side, used by health check)
 BACKEND_URL=http://localhost:4000              # Backend API (server-side)
 
-# NextAuth.js Configuration
+# NextAuth.js Configuration (Required)
 NEXTAUTH_SECRET="your-nextauth-secret"         # Generate: openssl rand -base64 32
 NEXTAUTH_URL=http://localhost:3000             # Frontend URL
 
@@ -226,7 +226,19 @@ cd infra
 docker-compose up -d
 ```
 
-This launches the frontend on port 3000, backend on port 4000, and PostgreSQL on port 5432. Access the frontend at `http://localhost:3000` and the backend health endpoint at `http://localhost:4000/health`.
+This launches the frontend on port 3000, backend on port 4000, and PostgreSQL on port 5432. Access the frontend at `http://localhost:3000`.
+
+### Health Checks
+
+Both frontend and backend expose health check endpoints for monitoring:
+
+- **Frontend Health**: `http://localhost:3000/api/health`
+  - Returns frontend status, uptime, environment, and backend connectivity
+  - HTTP 200 if backend is reachable, 503 if backend is unreachable
+- **Backend Health**: `http://localhost:4000/health`
+  - Returns backend status and uptime
+
+The frontend health endpoint automatically checks backend connectivity and reports comprehensive system status.
 
 ### Running without Docker
 
