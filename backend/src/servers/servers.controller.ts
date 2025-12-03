@@ -9,12 +9,14 @@ import {
   HttpCode,
   UseGuards,
 } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { ServersService } from './servers.service';
 import { CreateServerDto } from './dto/create-server.dto';
 
 @Controller('servers')
+@UseGuards(AuthGuard('jwt'))
 export class ServersController {
   constructor(private serversService: ServersService) {}
 
@@ -38,7 +40,7 @@ export class ServersController {
   @Delete(':id')
   @HttpCode(204)
   @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
+  @Roles('owner')
   async deleteById(@Param('id') id: string) {
     const s = await this.serversService.findById(id);
     if (!s) throw new NotFoundException('Server not found');
