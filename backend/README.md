@@ -58,6 +58,41 @@ Notes:
 - Role checks are enforced by `RolesGuard` which queries the `ServerMember` table
 - All endpoints use `AuthGuard('jwt')` for authentication and `RolesGuard` for authorization
 
+## Testing
+
+The backend includes comprehensive test coverage for RBAC:
+
+**Unit Tests:**
+
+- `test/roles.guard.spec.ts` - Unit tests for RolesGuard logic in isolation (10 tests)
+- Tests role checks, server context extraction, authentication validation without HTTP layer
+
+**E2E Tests:**
+
+- `test/rbac.e2e.spec.ts` - Full RBAC workflow tests (11 tests)
+- `test/rbac-403.e2e.spec.ts` - Explicit 403 Forbidden response tests (14 tests)
+- Tests enforce role hierarchy, permission checks, 401 vs 403 distinction
+
+**Run tests:**
+
+```bash
+# All tests
+npm test
+
+# Specific test suite
+npx jest test/roles.guard.spec.ts
+npx jest test/rbac-403.e2e.spec.ts
+
+# With coverage
+npm run test:cov
+```
+
+**Test Environment:**
+
+- Unit tests: Can run in test mode with mocked PrismaService
+- E2E tests: Require PostgreSQL database (see `DATABASE_URL` in `.env`)
+- RBAC enforcement: Bypassed in test mode for legacy tests; explicitly enabled in 403 tests via `NODE_ENV=production`
+
 Typed config (example)
 
 You can inject the typed configuration produced by `src/config/configuration.ts` using Nest's `@Inject` and `ConfigType`.
