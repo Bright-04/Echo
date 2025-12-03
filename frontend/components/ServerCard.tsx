@@ -46,8 +46,8 @@ export function ServerCard({ server, onDelete }: ServerCardProps) {
   };
 
   const handleClick = () => {
-    // Navigate to server's channels
-    router.push(`/channels`);
+    // Navigate to server detail page
+    router.push(`/servers/${server.id}`);
   };
 
   return (
