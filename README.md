@@ -192,13 +192,25 @@ JWT_SECRET="your-secret-key-change-in-production"
 PORT=4000
 ```
 
-Frontend environment variables are optional for basic development. To connect to the backend API, create `frontend/.env.local`:
+Frontend environment variables are required for authentication and API communication. Create `frontend/.env.local`:
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:4000
-NEXTAUTH_SECRET="your-nextauth-secret"
-NEXTAUTH_URL=http://localhost:3000
+# Frontend API Connection
+NEXT_PUBLIC_BACKEND_URL=http://localhost:4000  # Backend API base URL (client-side)
+BACKEND_URL=http://localhost:4000              # Backend API (server-side)
+
+# NextAuth.js Configuration
+NEXTAUTH_SECRET="your-nextauth-secret"         # Generate: openssl rand -base64 32
+NEXTAUTH_URL=http://localhost:3000             # Frontend URL
+
+# OAuth Providers (optional)
+GOOGLE_CLIENT_ID="your-google-client-id"
+GOOGLE_CLIENT_SECRET="your-google-client-secret"
+GITHUB_ID="your-github-client-id"
+GITHUB_SECRET="your-github-client-secret"
 ```
+
+**Important:** `NEXT_PUBLIC_BACKEND_URL` is used by client-side code, while `BACKEND_URL` is for server-side API calls.
 
 ### Running with Docker
 
