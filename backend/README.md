@@ -46,6 +46,19 @@ All endpoints require JWT authentication via `Authorization: Bearer <token>` hea
 - `GET /channels/:id` - Get channel details (authenticated users)
 - `DELETE /channels/:id` - Delete channel (requires OWNER or ADMIN role)
 
+**Server Invite Management:**
+
+- `POST /invites/servers/:serverId` - Create invite code (requires OWNER or ADMIN role)
+  - Body: `{ expiresAt?: string, maxUses?: number }`
+  - Returns: `{ id, code, serverId, createdById, expiresAt, maxUses, usesCount, createdAt }`
+- `GET /invites/:code` - Get invite details (authenticated users)
+  - Returns invite info with server name and creator details
+- `POST /invites/:code/join` - Join server via invite code (authenticated users)
+  - Returns created ServerMember record with MEMBER role
+  - Increments invite usage count
+- `DELETE /invites/:code` - Revoke/delete invite (requires OWNER or ADMIN role)
+- `GET /invites/servers/:serverId/list` - List all invites for a server (requires OWNER or ADMIN role)
+
 **Roles:**
 
 - `OWNER` - Full control over server (delete server, manage channels, manage members)
@@ -71,7 +84,8 @@ The backend includes comprehensive test coverage for RBAC:
 
 - `test/rbac.e2e.spec.ts` - Full RBAC workflow tests (11 tests)
 - `test/rbac-403.e2e.spec.ts` - Explicit 403 Forbidden response tests (14 tests)
-- Tests enforce role hierarchy, permission checks, 401 vs 403 distinction
+- `test/invites.e2e.spec.ts` - Server invite/join workflow tests (20 tests)
+- Tests enforce role hierarchy, permission checks, 401 vs 403 distinction, invite expiration, and usage limits
 
 **Run tests:**
 

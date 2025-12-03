@@ -23,6 +23,7 @@ model User {
   createdAt     DateTime       @default(now())
   ownedServers  Server[]       @relation("ServerOwner")
   serverMembers ServerMember[]
+  invites       ServerInvite[]
 }
 
 model Server {
@@ -32,6 +33,7 @@ model Server {
   owner         User           @relation("ServerOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   createdAt     DateTime       @default(now())
   members       ServerMember[]
+  invites       ServerInvite[]
   channels      Channel[]
 
   @@map("Server")
@@ -48,7 +50,23 @@ model ServerMember {
   server Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
 
   @@unique([userId, serverId])
-  @@map("ServerMember")
+  @@map("server_members")
+}
+
+model ServerInvite {
+  id          String    @id @default(cuid())
+  serverId    String
+  code        String    @unique
+  createdById String
+  expiresAt   DateTime?
+  maxUses     Int?
+  usesCount   Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  server    Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@map("server_invites")
 }
 
 model Channel {
