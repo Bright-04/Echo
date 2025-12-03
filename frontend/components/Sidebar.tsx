@@ -106,7 +106,7 @@ export default function Sidebar() {
       <div className="p-4 border-b">
         {session?.user ? (
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <div className="relative w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
               {session.user.image ? (
                 <img
                   src={session.user.image}
@@ -118,12 +118,23 @@ export default function Sidebar() {
                   {getInitials(session.user.name, session.user.email)}
                 </span>
               )}
+              {/* Online status indicator */}
+              <div
+                className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-background rounded-full"
+                title="Online"
+              />
             </div>
-            <div className="flex-1 min-w-0">
+            <div
+              className="flex-1 min-w-0"
+              title={`${session.user.name || session.user.email}\n${session.user.email}`}
+            >
               <p className="text-sm font-medium truncate">
                 {session.user.name || session.user.email}
               </p>
-              <p className="text-xs text-muted-foreground truncate">{session.user.email}</p>
+              <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />
+                {session.user.email}
+              </p>
             </div>
           </div>
         ) : (
@@ -143,20 +154,22 @@ export default function Sidebar() {
             variant="ghost"
             size="sm"
             onClick={() => router.push('/profile')}
-            className="flex-1"
-            title="Profile"
+            className="flex-1 hover:bg-accent"
+            title="View profile and settings"
           >
             <User className="h-4 w-4" />
+            <span className="sr-only">Profile</span>
           </Button>
           {session?.user && (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => router.push('/api/auth/signout')}
-              className="flex-1"
-              title="Sign Out"
+              className="flex-1 hover:bg-destructive/10 hover:text-destructive"
+              title="Sign out of your account"
             >
               <LogOut className="h-4 w-4" />
+              <span className="sr-only">Sign Out</span>
             </Button>
           )}
         </div>
