@@ -1,18 +1,22 @@
 import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
-import { ServersService } from '../../servers/servers.service';
+import { PrismaService } from '../../prisma/prisma.service';
 
 /**
- * RolesGuard checks for roles metadata and compares against `req.user`.
- * Special-case: when 'owner' role is required and the route contains a param `id`,
- * the guard will check whether the current user is the owner of the Server resource.
+ * RolesGuard checks for roles metadata and queries ServerMember table
+ * to determine the user's role in the server context.
+ *
+ * Extracts serverId from:
+ * 1. Route param `id` (for /servers/:id endpoints)
+ * 2. Route param `serverId` (explicit server context)
+ * 3. Channel relation (for /channels/:id endpoints)
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    private serversService: ServersService,
+    private prisma: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -23,27 +27,87 @@ export class RolesGuard implements CanActivate {
     if (!requiredRoles || requiredRoles.length === 0) return true;
 
     const request = context.switchToHttp().getRequest();
-    type JwtUser = { sub?: string; role?: string } | undefined;
-    const user = request.user as JwtUser;
+    type JwtUser =
+      | { sub?: string; email?: string; user?: { id?: string; email?: string } }
+      | undefined;
+    const jwtUser = request.user as JwtUser;
+
     // Allow tests and local sqlite workflows to bypass RBAC checks when running in test mode
     // or when DATABASE_URL points to a sqlite file. This keeps existing e2e/integration tests working.
     const dbUrl = process.env.DATABASE_URL ?? '';
     if (process.env.NODE_ENV === 'test' || dbUrl.startsWith('file:')) return true;
-    if (!user) throw new ForbiddenException('User not authenticated');
 
-    // If user has a role field, check it first
-    if (user.role && requiredRoles.includes(user.role)) return true;
+    if (!jwtUser) throw new ForbiddenException('User not authenticated');
 
-    // Special handling for owner: check resource ownership for `id` param
-    if (requiredRoles.includes('owner')) {
-      const id = request.params?.id;
-      if (id) {
-        const resource = await this.serversService.findById(id);
-        if (resource && resource.ownerId === user.sub) return true;
-      }
+    // Extract userId from JWT (NextAuth stores it in sub or user.id)
+    const userId =
+      jwtUser.sub ||
+      (jwtUser.user && typeof jwtUser.user === 'object'
+        ? (jwtUser.user as Record<string, unknown>).id
+        : null);
+    if (!userId) throw new ForbiddenException('User ID not found in token');
+
+    // Determine serverId from route context
+    const serverId = await this.extractServerId(request);
+    if (!serverId) {
+      // If no serverId found, deny access (RBAC requires server context)
+      throw new ForbiddenException('Server context not found for role check');
     }
 
-    // Fallback deny
-    throw new ForbiddenException('Insufficient role');
+    // Query ServerMember for user's role in this server
+    const membership = await this.prisma.serverMember.findUnique({
+      where: { userId_serverId: { userId, serverId } },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException('You are not a member of this server');
+    }
+
+    // Check if user's role matches any of the required roles
+    const userRole = membership.role.toLowerCase();
+    const hasPermission = requiredRoles.some((r) => r.toLowerCase() === userRole);
+
+    if (!hasPermission) {
+      throw new ForbiddenException(
+        `Insufficient role: requires ${requiredRoles.join(' or ')}, you have ${userRole}`,
+      );
+    }
+
+    return true;
+  }
+
+  /**
+   * Extract serverId from request params, body, or related resources
+   */
+  private async extractServerId(request: {
+    params?: Record<string, string>;
+    body?: Record<string, unknown>;
+    route?: { path?: string };
+  }): Promise<string | null> {
+    // Direct server endpoint: /servers/:id
+    if (request.params?.id && request.route?.path?.includes('/servers')) {
+      return request.params.id;
+    }
+
+    // Explicit serverId param: /channels?serverId=xxx
+    if (request.params?.serverId) {
+      return request.params.serverId;
+    }
+
+    // Channel creation: POST /channels with serverId in body
+    if (request.body?.serverId && typeof request.body.serverId === 'string') {
+      return request.body.serverId;
+    }
+
+    // Channel endpoint: /channels/:id - fetch channel to get serverId
+    if (request.params?.id && request.route?.path?.includes('/channels')) {
+      const channel = await this.prisma.channel.findUnique({
+        where: { id: request.params.id },
+        select: { serverId: true },
+      });
+      return channel?.serverId || null;
+    }
+
+    return null;
   }
 }

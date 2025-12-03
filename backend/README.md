@@ -10,8 +10,22 @@ Purpose:
 How to run:
 
 1. Install dependencies: `cd backend && npm install`
-2. Set `NEXTAUTH_SECRET` in environment or `.env` file.
-3. Run dev server: `npm run dev` (lists on port 4000 by default)
+2. Configure environment variables (see below)
+3. Run database migrations: `npm run prisma:prepare:postgres && npx prisma migrate dev`
+4. Run dev server: `npm run dev` (listens on port 4000 by default)
+
+## Environment Variables
+
+Required environment variables (see `../infra/.env.example` for full list):
+
+- `DATABASE_URL` - PostgreSQL connection string (e.g., `postgresql://user:pass@localhost:5432/echo?schema=public`)
+- `NEXTAUTH_SECRET` - Secret key for JWT signing (generate with `openssl rand -base64 32`)
+- `PORT` - Server port (default: 4000)
+
+Optional for OAuth:
+
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` - For Google OAuth
+- `GITHUB_ID` and `GITHUB_SECRET` - For GitHub OAuth
 
 Notes:
 
