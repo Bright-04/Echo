@@ -199,11 +199,11 @@ Frontend environment variables are required for authentication and API communica
 NEXT_PUBLIC_BACKEND_URL=http://localhost:4000  # Backend API base URL (client-side, used by health check)
 BACKEND_URL=http://localhost:4000              # Backend API (server-side)
 
-# NextAuth.js Configuration (Required)
+# NextAuth.js Configuration (Required for Session Management)
 NEXTAUTH_SECRET="your-nextauth-secret"         # Generate: openssl rand -base64 32
 NEXTAUTH_URL=http://localhost:3000             # Frontend URL
 
-# OAuth Providers (optional)
+# OAuth Providers (Optional - for social login)
 GOOGLE_CLIENT_ID="your-google-client-id"
 GOOGLE_CLIENT_SECRET="your-google-client-secret"
 GITHUB_ID="your-github-client-id"
@@ -213,9 +213,10 @@ GITHUB_SECRET="your-github-client-secret"
 **Important Notes:**
 
 - `NEXT_PUBLIC_BACKEND_URL` is used by client-side code (browser), while `BACKEND_URL` is for server-side API calls
-- `NEXTAUTH_SECRET` must match the JWT secret used by the backend for token validation
-- The backend expects this secret in its own `.env` as `NEXTAUTH_SECRET` (not `JWT_SECRET`)
+- `NEXTAUTH_SECRET` is critical for session management - it signs and encrypts session tokens
+- `NEXTAUTH_URL` should match your frontend deployment URL (change in production)
 - OAuth providers are optional; you can use email/password authentication via the Credentials provider
+- The sidebar displays real-time session status when authenticated
 
 ### Running with Docker
 
@@ -263,6 +264,20 @@ Both services will run with hot module replacement, automatically reloading when
 
 ## ✨ Features
 
+### Authentication & Session Management
+
+Echo provides a seamless authentication experience with NextAuth.js:
+
+- **Session Display**: The sidebar shows your profile picture (or initials), name, and email
+- **Online Status**: Green indicator dot shows you're currently authenticated and active
+- **Quick Actions**:
+  - Profile button to access account settings
+  - Sign out button with destructive hover state for clear visual feedback
+- **OAuth Support**: Sign in with Google, GitHub, or email credentials
+- **JWT Tokens**: Secure token-based authentication with automatic refresh
+
+The authentication state is persistent across page navigations and automatically refreshes when tokens expire.
+
 ### User Profile Management
 
 Access your profile at `/profile` to manage your account settings. The profile page provides:
@@ -272,12 +287,6 @@ Access your profile at `/profile` to manage your account settings. The profile p
 - **Display Name**: Edit and save your display name
 - **Member Since**: View your account creation date
 - **Sign Out**: Quick access to sign out of your account
-
-The profile page is accessible via the user menu in the sidebar, which displays:
-
-- Your avatar and display name
-- Profile button to access account settings
-- Sign out button for quick logout
 
 ### Server & Channel Navigation
 
