@@ -38,6 +38,18 @@ export class ServersService {
     return this.prisma.server.findMany({ orderBy: { createdAt: 'asc' } });
   }
 
+  async findAllForUser(userId: string) {
+    // Return only servers where user is a member
+    return this.prisma.server.findMany({
+      where: {
+        members: {
+          some: { userId },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   async deleteById(id: string) {
     return this.prisma.server.delete({ where: { id } });
   }

@@ -47,8 +47,19 @@ export class ServersController {
   }
 
   @Get()
-  async list() {
-    return this.serversService.findAll();
+  async list(@Req() req: { user: JwtUser }) {
+    // Extract userId from JWT
+    const userId =
+      req.user.sub ||
+      (req.user.user && typeof req.user.user === 'object'
+        ? (req.user.user as Record<string, unknown>).id
+        : null);
+
+    if (!userId || typeof userId !== 'string') {
+      throw new Error('User ID not found in token');
+    }
+
+    return this.serversService.findAllForUser(userId);
   }
 
   @Delete(':id')
