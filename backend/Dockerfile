@@ -1,5 +1,5 @@
 # Backend Dockerfile (Node.js example)
-FROM node:20-alpine
+FROM node:20-bookworm
 WORKDIR /app
 ENV CI=true
 COPY package*.json ./

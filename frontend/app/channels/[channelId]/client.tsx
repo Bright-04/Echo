@@ -61,9 +61,20 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   return (
     <main className="p-4">
       <h2 className="text-lg font-medium mb-2">Channel: {channelId}</h2>
-      <p className="text-sm text-gray-500 mb-4">
-        Socket: {isConnected ? 'connected' : 'disconnected'}
-      </p>
+      <div className="mb-4">
+        <p className="text-sm text-gray-500">
+          Socket: {isConnected ? '🟢 connected' : '🔴 disconnected'}
+        </p>
+        {!isConnected && (
+          <p className="text-sm text-amber-600 mt-1">
+            ⚠️ Not connected. Please{' '}
+            <a href="/api/auth/signin" className="underline font-medium">
+              sign in
+            </a>{' '}
+            to enable real-time chat.
+          </p>
+        )}
+      </div>
 
       {loading ? (
         <p>Loading messages…</p>
