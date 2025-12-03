@@ -28,6 +28,17 @@ async function main() {
   let server = await prisma.server.findFirst({ where: { name: 'Demo Server' } });
   if (!server) {
     server = await prisma.server.create({ data: { name: 'Demo Server', ownerId: admin.id } });
+    console.log('Created server:', server.id);
+
+    // Create ServerMember with OWNER role for admin
+    await prisma.serverMember.create({
+      data: {
+        userId: admin.id,
+        serverId: server.id,
+        role: 'OWNER',
+      },
+    });
+    console.log('Created ServerMember for admin as OWNER');
   }
 
   // Create or find a 'general' channel for the demo server

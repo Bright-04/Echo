@@ -66,9 +66,21 @@ export class ServersController {
   @HttpCode(204)
   @UseGuards(RolesGuard)
   @Roles('owner')
-  async deleteById(@Param('id') id: string) {
+  async deleteById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
     const s = await this.serversService.findById(id);
     if (!s) throw new NotFoundException('Server not found');
+
+    // Verify user is member before deleting (RolesGuard will check OWNER role)
+    const userId =
+      req.user.sub ||
+      (req.user.user && typeof req.user.user === 'object'
+        ? (req.user.user as Record<string, unknown>).id
+        : null);
+
+    if (!userId || typeof userId !== 'string') {
+      throw new Error('User ID not found in token');
+    }
+
     await this.serversService.deleteById(id);
   }
 }

@@ -107,9 +107,35 @@ export class ChannelsController {
   @HttpCode(204)
   @UseGuards(RolesGuard)
   @Roles('owner', 'admin')
-  async deleteById(@Param('id') id: string) {
+  async deleteById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
     const c = await this.channelsService.findById(id);
     if (!c) throw new NotFoundException('Channel not found');
+
+    // Verify user is member of the server before deleting
+    const userId =
+      req.user.sub ||
+      (req.user.user && typeof req.user.user === 'object'
+        ? (req.user.user as Record<string, unknown>).id
+        : null);
+
+    if (!userId || typeof userId !== 'string') {
+      throw new ForbiddenException('User ID not found in token');
+    }
+
+    const membership = await this.prisma.serverMember.findUnique({
+      where: {
+        userId_serverId: {
+          userId,
+          serverId: c.serverId,
+        },
+      },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException('You are not a member of this server');
+    }
+
+    // RolesGuard will check if user has owner/admin role
     await this.channelsService.deleteById(id);
   }
 }
