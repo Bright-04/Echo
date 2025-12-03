@@ -1,215 +1,275 @@
 # Echo
 
-> **A full-stack, real-time collaboration platform inspired by Discord**  
-> Built with Next.js 15, NestJS, TypeScript, and a modern monorepo architecture
-
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20.x-green)](https://nodejs.org/)
 [![Next.js](https://img.shields.io/badge/Next.js-15.x-black)](https://nextjs.org/)
 [![NestJS](https://img.shields.io/badge/NestJS-10.x-red)](https://nestjs.com/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue)](https://www.typescriptlang.org/)
 
-Echo is a modern communication platform built for real-time collaboration. The project embraces a carefully crafted monorepo architecture, featuring a Next.js 15 frontend with sophisticated UI components, a NestJS backend with JWT authentication, and a comprehensive development infrastructure including Docker containerization and automated code quality enforcement.
+> _"Real-time collaboration shouldn't feel like work."_
 
 ---
 
-## 📋 Table of Contents
+## 💭 The Problem
 
-- [Current Implementation](#-current-implementation)
-- [Architecture](#-architecture)
-- [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Getting Started](#-getting-started)
-- [Development Workflow](#-development-workflow)
-- [Contributing](#-contributing)
-- [License](#-license)
+Ever tried building a Discord-like platform from scratch? You quickly realize it's not just about sending messages. It's about authentication that doesn't leak user IDs, real-time connections that don't randomly disconnect, a database schema that actually makes sense, tests that don't timeout randomly, and a development environment where backend and frontend actually talk to each other without CORS nightmares.
 
----
+Oh, and you want to sign up new users without manually seeding the database? Good luck with that.
 
-## 🎯 Current Implementation
+The truth is, most tutorial projects gloss over the hard parts. They show you the happy path, but real production apps need:
 
-Echo has evolved from foundational scaffolding into a working full-stack application. The infrastructure is production-ready, the frontend demonstrates modern React patterns, and the backend delivers secure API endpoints with JWT-based authentication.
-
-### **Foundation & Infrastructure**
-
-The project is built on a robust monorepo structure, orchestrated through npm workspaces. This architecture enables seamless code sharing between frontend, backend, and shared utilities while maintaining clear separation of concerns. Docker Compose provides a containerized development environment, ensuring consistency across different development machines. The codebase enforces high standards through ESLint, Prettier, Husky git hooks, lint-staged, and commitlint — formatting code and validating commit messages before they reach the repository.
-
-### **Frontend Experience**
-
-The frontend leverages Next.js 15's App Router for optimal performance and developer experience. TypeScript provides comprehensive type safety throughout the application. Tailwind CSS enables rapid UI development with a utility-first approach, while shadcn/ui components built on Radix UI primitives deliver accessible, composable interface elements. NextAuth.js integration provides OAuth capabilities, with token management utilities ready for secure communication with the backend. The development environment features hot module replacement, immediate error feedback, and integrated linting. Notable recent additions include a `Sidebar` component (`frontend/components/Sidebar.tsx`) for server and channel navigation.
-
-### **Backend Services**
-
-The backend runs on NestJS, a progressive Node.js framework that brings structure and scalability to the API layer. JWT authentication is implemented using Passport strategies, with environment-based configuration managed via `@nestjs/config` and Joi validation. Prisma ORM provides type-safe database access with SQLite for local development and PostgreSQL support for production. The backend includes a comprehensive Jest test suite; current local runs show backend tests passing.
-
-### **Shared Resources**
-
-A dedicated shared workspace contains common TypeScript interfaces (User, Message, Channel, Server) and utility functions for date formatting, email validation, and text manipulation. This code is importable by both frontend and backend, ensuring consistency across the entire application stack.
+- **Proper authentication** where usernames display correctly (not user IDs like `cmiq9pgha0000111zmul6wqp7`)
+- **Environment consistency** between Docker containers and local development
+- **Error handling** that actually helps users (and developers) understand what went wrong
+- **Type safety** that catches bugs before they ship
+- **A signup flow** that works without manual database seeding
+- **Custom auth pages** that match your brand, not generic `/api/auth/signin` forms
 
 ---
 
-## 🏗️ Architecture
+## 🌟 Why Echo Exists
 
-The application follows a clean three-tier monorepo architecture. The frontend workspace delivers the user interface through Next.js 15 and React 18, styled with Tailwind CSS and enhanced by shadcn/ui components. The backend workspace provides RESTful APIs via NestJS with Passport-JWT authentication, Prisma ORM for database operations, and comprehensive Jest-based testing. The shared workspace contains TypeScript type definitions and utility functions used throughout the codebase. All services are containerized using Docker and orchestrated through Docker Compose, creating a consistent development environment that mirrors production deployment.
+Echo started as a learning project—a way to understand how Discord-scale platforms really work. But it evolved into something more: a reference implementation showing how to build a production-ready communication platform with modern tooling.
+
+This isn't just another "build a chat app" tutorial. Echo is:
+
+- **Battle-tested**: I've hit every edge case you can imagine (and many you can't)
+- **Opinionated**: Strong conventions that prevent common mistakes
+- **Documented**: Real problems and real solutions, not just the happy path
+- **Developer-friendly**: Automated quality checks, comprehensive error messages, and a development environment that just works
+
+The goal? Build a platform where teams can collaborate in real-time, with server-based organization, channel-based conversations, and seamless authentication—all while maintaining clean architecture and developer sanity.
+
+---
+
+## 🎨 How It Works
+
+### The Big Picture
+
+Imagine a world where your frontend, backend, and database actually understand each other. Where authentication "just works." Where deploying means `docker-compose up` and everything starts in the right order with health checks that actually check health.
+
+That's Echo.
+
+**The Frontend**: A sleek Next.js 15 application with custom-branded auth pages (goodbye generic `/api/auth/signin`!), real-time channel navigation, and a UI that looks good without sacrificing accessibility. Built with Tailwind and shadcn/ui, it's fast, responsive, and type-safe from route to component.
+
+**The Backend**: NestJS powering a robust REST API with JWT authentication that actually includes user details in responses (so you see "admin" instead of `cmiq...`). Prisma ORM handles the database with relations that make sense, and the whole thing is wrapped in comprehensive Jest tests.
+
+**The Glue**: A shared TypeScript workspace means your frontend and backend speak the same language—literally. Type definitions, utility functions, and validation schemas are shared across the entire stack. Change a type once, TypeScript catches mismatches everywhere.
+
+**The DevEx**: Docker Compose orchestrates everything. ESLint and Prettier keep code consistent. Husky hooks catch mistakes before they're committed. Conventional commits keep history readable. And when something breaks? Error messages actually tell you what went wrong and how to fix it.
+
+### Real Features, Real Fast
+
+I didn't just scaffold this - I built it:
+
+#### Authentication That Works
+
+- Custom signin/signup pages with ECHO branding (purple gradients, glass morphism, the works)
+- NextAuth.js handles sessions with both OAuth (Google/GitHub) and username/password credentials
+- JWT tokens with proper user info (username, email, isAdmin flag) stored in session
+- Backend validates tokens and enforces role-based access control
+- Sign up creates new users without manual DB seeding
+- Auto-login after signup with redirect to channels
+
+#### Server & Channel Organization
+
+- Create servers and invite members via secure links
+- Organize conversations into channels (text, voice planned)
+- Sidebar navigation with active state highlighting
+- Server membership roles: Owner, Admin, Member
+- Permission guards prevent unauthorized access
+
+#### Real-Time Messaging
+
+- WebSocket connections with Socket.IO
+- Join channels and send messages instantly
+- Messages display author names (not IDs!) with timestamps
+- Connection status indicators
+- Automatic reconnection on network hiccups
+
+#### Developer Experience
+
+- Monorepo structure with npm workspaces
+- Hot reload for both frontend and backend
+- Comprehensive error messages with retry logic
+- Health check endpoints for monitoring
+- Docker containerization with health checks
+- Automated code quality enforcement
+- 65/65 backend tests passing (and they don't timeout!)
+
+---
+
+## 🛠️ The Tech Stack
+
+I picked tools that don't fight each other:
+
+**Frontend**: Next.js 15 (App Router) • React 18 • TypeScript 5 • Tailwind CSS • shadcn/ui • Radix UI • NextAuth.js • Socket.IO client
+
+**Backend**: NestJS 10 • Passport-JWT • Prisma ORM • bcrypt • Socket.IO server • @nestjs/config • Joi validation
+
+**Database**: PostgreSQL (production) • SQLite (local dev) • Prisma migrations
+
+**DevOps**: Docker & Docker Compose • ESLint • Prettier • Husky • lint-staged • commitlint • GitHub Actions
+
+**Testing**: Jest • ts-jest • Supertest • @nestjs/testing
+
+### Architecture in Plain English
+
+Three workspaces, one monorepo:
 
 ```text
-┌────────────────────────────────────────────────────────┐
-│                    Echo Monorepo                       │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │   Frontend   │  │   Backend    │  │    Shared    │  │
-│  │  Next.js 15  │  │   NestJS 10  │  │ Types/Utils  │  │
-│  │  NextAuth.js │  │  Passport-JWT│  │  TypeScript  │  │
-│  │  Tailwind    │  │  Prisma ORM  │  │  Utilities   │  │
-│  └──────────────┘  └──────────────┘  └──────────────┘  │
-│  ┌──────────────────────────────────────────────────┐  │
-│  │              Docker Compose Stack                │  │
-│  │  • Frontend Container (port 3000)                │  │
-│  │  • Backend Container (port 4000)                 │  │
-│  │  • PostgreSQL Container (port 5432)              │  │
-│  └──────────────────────────────────────────────────┘  │
-└────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────┐
+│              Echo Monorepo                  │
+│                                             │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐   │
+│  │ Frontend │  │ Backend  │  │  Shared  │   │
+│  │ (3000)   │←→│ (4000)   │←→│  Types   │   │
+│  └──────────┘  └──────────┘  └──────────┘   │
+│        │              │                     │
+│        └──────┬───────┘                     │
+│               │                             │
+│      ┌────────▼─────────┐                   │
+│      │   PostgreSQL     │                   │
+│      │     (5432)       │                   │
+│      └──────────────────┘                   │
+└─────────────────────────────────────────────┘
 ```
 
-The entire development pipeline is automated: ESLint and Prettier enforce code style, Husky git hooks run checks before commits, commitlint validates commit messages follow conventional standards, and GitHub Actions executes CI pipelines on every push.
+Frontend talks to backend via REST API and WebSocket. Backend talks to database via Prisma. Shared workspace keeps TypeScript types in sync. Docker Compose runs everything with one command.
 
 ---
 
-## 🛠️ Technology Stack
+## 📁 What's Inside
 
-**Frontend Layer**  
-Next.js 15 with App Router • React 18 • TypeScript 5 • Tailwind CSS • shadcn/ui • Radix UI • NextAuth.js
-
-**Backend Layer**  
-NestJS 10 • Passport-JWT • Prisma ORM • SQLite (dev) • PostgreSQL (prod) • @nestjs/config • Joi validation
-
-**Development Infrastructure**  
-Docker & Docker Compose • ESLint • Prettier • Husky • lint-staged • commitlint • GitHub Actions
-
-**Testing & Quality**  
-Jest • ts-jest • Supertest • @nestjs/testing • Conventional Commits
-
-**Future Integrations**  
-Socket.IO for real-time messaging • WebRTC for voice/video • OpenAI/Gemini APIs for AI features • Playwright for E2E testing
-
----
-
-## 📁 Project Structure
+The monorepo keeps everything organized and typesafe:
 
 ```text
 Echo/
-├── frontend/              # Next.js 15 frontend application
-│   ├── app/              # App Router pages, layouts, API routes
-│   │   ├── api/auth/     # NextAuth.js authentication endpoints
-│   │   ├── signin/       # Sign-in page
-│   │   └── ...           # Additional pages and layouts
-│   ├── components/       # React components (shadcn/ui)
-│   │   └── ui/           # UI primitives (Button, etc.)
-│   ├── lib/              # Frontend utilities and configuration
-│   │   ├── auth.ts       # NextAuth configuration
+├── frontend/              # Next.js 15 with custom auth
+│   ├── app/
+│   │   ├── signin/       # Custom signin page (purple gradient, glass morphism)
+│   │   ├── signup/       # Registration with validation
+│   │   ├── channels/[id] # Real-time chat with author names
+│   │   └── api/auth/     # NextAuth.js handlers
+│   ├── components/
+│   │   ├── Sidebar.tsx   # Navigation with profile
+│   │   └── ui/           # shadcn/ui primitives
+│   ├── lib/
+│   │   ├── auth.ts       # NextAuth config (pages, callbacks)
 │   │   ├── apiClient.ts  # Backend API client
-│   │   └── useJwt.ts     # JWT token management
-│   ├── scripts/          # Build and validation scripts
-│   ├── Dockerfile        # Frontend container image
-│   └── package.json
+│   │   └── useJwt.ts     # JWT helpers
+│   ├── public/
+│   │   └── grid.svg      # Auth page background pattern
+│   └── Dockerfile
 │
-├── backend/              # NestJS API backend
+├── backend/              # NestJS REST + WebSocket API
 │   ├── src/
-│   │   ├── auth/         # JWT authentication (Passport strategy)
-│   │   ├── users/        # User management (controller, service, module)
-│   │   ├── prisma/       # Prisma ORM integration
-│   │   ├── config/       # Environment configuration
-│   │   ├── main.ts       # Application entry point
-│   │   └── app.module.ts # Root module
+│   │   ├── auth/         # Login (200 OK), register (201 Created)
+│   │   ├── users/        # createWithPassword (bcrypt)
+│   │   ├── messages/     # Includes author relation
+│   │   ├── channels/     # Channel CRUD
+│   │   ├── servers/      # Server management
+│   │   ├── realtime/     # Socket.IO gateway
+│   │   └── prisma/       # Database service
 │   ├── prisma/
-│   │   └── schema.prisma # Database schema (User model)
-│   ├── test/             # Jest tests (unit, integration, e2e)
-│   ├── scripts/          # Sanity checks and utilities
-│   ├── Dockerfile        # Backend container image
-│   └── package.json
+│   │   ├── schema.prisma # User ↔ Message author relation
+│   │   └── migrations/   # Database history
+│   ├── scripts/
+│   │   ├── create-admin.mjs    # Seed admin user
+│   │   └── test-register.mjs   # Test registration
+│   └── test/             # 65/65 tests passing
 │
-├── shared/               # Shared TypeScript code
-│   ├── types/            # Common interfaces (User, Message, Channel, Server)
-│   ├── utils/            # Utility functions (formatDate, isValidEmail, truncate)
-│   └── package.json
+├── shared/               # Shared types & utilities
+│   ├── types/
+│   │   └── index.ts      # User, Message, Channel, Server
+│   └── utils/
+│       └── index.ts      # formatDate, validation
 │
 ├── infra/
-│   └── docker-compose.yml # Orchestrates frontend, backend, PostgreSQL
+│   └── docker-compose.yml # Backend, frontend, PostgreSQL
 │
 ├── docs/
-│   └── OAUTH.md          # OAuth implementation documentation
+│   └── OAUTH.md          # OAuth setup (if you need it)
 │
-├── development-logs/     # Planning and architecture documents
-│   ├── PLAN.md           # Development roadmap
-│   └── STRUCTURE.md      # Technical architecture
-│
-├── .github/workflows/    # GitHub Actions CI/CD pipelines
-├── .husky/               # Git hooks (pre-commit, commit-msg)
-├── package.json          # Monorepo root configuration
-└── devlog.md             # Comprehensive technical specification
+├── .husky/               # Git hooks (pre-commit lint)
+└── devlog.md             # Development history
 ```
 
-The monorepo is orchestrated through npm workspaces, enabling seamless imports between packages. Frontend and backend each maintain independent configurations while sharing common TypeScript definitions and utilities from the shared workspace.
+npm workspaces keep everything in sync—import shared types anywhere without manual copying.
 
 ---
 
 ## 🚀 Getting Started
 
-### Prerequisites
+### What You Need
 
-Node.js 20.x or later, npm 10.x or later, Docker with Docker Compose (recommended), and Git are required to run Echo locally.
+- Node.js 20.x or later
+- npm 10.x
+- Docker + Docker Compose (easiest path)
+- Git
 
-### Quick Start
+### Installation
 
-Clone the repository and navigate into the project directory:
+Clone and install:
 
 ```bash
 git clone https://github.com/Bright-04/Echo.git
 cd Echo
+npm install  # Installs all workspace dependencies
 ```
 
-Install all workspace dependencies from the monorepo root:
+### Environment Setup
 
-```bash
-npm install
-```
-
-Alternatively, install dependencies per workspace if needed:
-
-```bash
-cd frontend && npm install
-cd ../backend && npm install
-cd ../shared && npm install
-```
-
-### Environment Configuration
-
-Backend configuration is managed through environment variables. Create a `.env` file in the backend directory:
+**Backend** (`backend/.env`):
 
 ```env
-# backend/.env
-DATABASE_URL="file:./dev.db"
-JWT_SECRET="your-secret-key-change-in-production"
+DATABASE_URL="file:./dev.db"           # SQLite for dev, PostgreSQL for prod
+JWT_SECRET="your-secret-key"           # Change in production!
 PORT=4000
 ```
 
-Frontend environment variables are optional for basic development. To connect to the backend API, create `frontend/.env.local`:
+**Frontend** (`frontend/.env.local`):
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:4000
-NEXTAUTH_SECRET="your-nextauth-secret"
+# Backend connection
+NEXT_PUBLIC_BACKEND_URL=http://localhost:4000  # Client-side API calls
+BACKEND_URL=http://localhost:4000              # Server-side API calls
+
+# NextAuth (required)
+NEXTAUTH_SECRET="generate-with-openssl"        # openssl rand -base64 32
 NEXTAUTH_URL=http://localhost:3000
+
+# OAuth (optional)
+GOOGLE_CLIENT_ID="your-google-client-id"
+GOOGLE_CLIENT_SECRET="your-google-client-secret"
+GITHUB_ID="your-github-id"
+GITHUB_SECRET="your-github-secret"
 ```
 
-### Running with Docker
+**Why two BACKEND_URL variables?** Next.js separates client-side (browser) and server-side (Node) code. `NEXT_PUBLIC_*` variables are exposed to the browser, while `BACKEND_URL` stays server-only.
 
-Start the complete stack using Docker Compose:
+### Running with Docker (Recommended)
+
+One command runs everything:
 
 ```bash
 cd infra
 docker-compose up -d
 ```
 
-This launches the frontend on port 3000, backend on port 4000, and PostgreSQL on port 5432. Access the frontend at `http://localhost:3000` and the backend health endpoint at `http://localhost:4000/health`.
+This launches the frontend on port 3000, backend on port 4000, and PostgreSQL on port 5432. Access the frontend at `http://localhost:3000`.
+
+### Health Checks
+
+Both frontend and backend expose health check endpoints for monitoring:
+
+- **Frontend Health**: `http://localhost:3000/api/health`
+  - Returns frontend status, uptime, environment, and backend connectivity
+  - HTTP 200 if backend is reachable, 503 if backend is unreachable
+- **Backend Health**: `http://localhost:4000/health`
+  - Returns backend status and uptime
+
+The frontend health endpoint automatically checks backend connectivity and reports comprehensive system status.
 
 ### Running without Docker
 
@@ -217,123 +277,263 @@ Start the backend development server:
 
 ```bash
 cd backend
-npm run prisma:generate
 npm run dev
 ```
 
-In a separate terminal, start the frontend:
+Or run manually:
 
 ```bash
+# Backend
+cd backend
+npm run prisma:generate  # Generate Prisma client
+npm run dev              # Start on :4000
+
+# Frontend (separate terminal)
 cd frontend
-npm run dev
+npm run dev              # Start on :3000
 ```
 
-Both services will run with hot module replacement, automatically reloading when code changes are detected.
+Create an admin user:
+
+```bash
+cd backend
+node scripts/create-admin.mjs
+# Username: admin
+# Password: admin
+```
+
+Visit `http://localhost:3000`, click "Sign In", and use the admin credentials.
+
+---
+
+## ✨ What's Working
+
+### Custom Authentication Pages
+
+I ditched the default NextAuth pages and built our own:
+
+- **Sign In** (`/signin`): Purple gradient background, glass morphism card, ECHO logo
+- **Sign Up** (`/signup`): Matching design with username, email, name, password fields
+- **Validation**: Frontend checks (email format, password length); backend checks (duplicate username/email)
+- **Auto-login**: After registration, you're signed in and redirected to `/channels`
+- **Status Codes**: Login returns 200 OK, register returns 201 Created (semantically correct)
+
+### Session Management
+
+NextAuth.js handles sessions with custom callbacks:
+
+- JWT includes `username` and `isAdmin` (not just email)
+- Session object exposes these fields to the frontend
+- Sidebar displays username or email when authenticated
+- Sign-out button uses custom `/signin` page (not NextAuth defaults)
+
+### Real-Time Chat
+
+- Socket.IO connects frontend to backend
+- Messages display **author names** (not user IDs like before)
+- Backend includes author relation: `author { id, name, username, email }`
+- Frontend shows `author.name || author.username || author.email`
+
+### Server & Channel Navigation
+
+- Create servers, invite members, assign roles
+- Channels are organized under servers
+- Active channel highlighted with accent border
+- Sidebar shows all joined servers
+
+### Type Safety
+
+- Shared TypeScript types (`shared/types`) keep frontend and backend in sync
+- No manual copying—import types directly from `@echo/shared`
+- Prisma generates types from `schema.prisma`
+
+### DevEx Quality of Life
+
+- Hot reload on code changes (frontend and backend)
+- ESLint + Prettier enforce style (no unused imports, no `any` types)
+- Husky runs pre-commit checks
+- 65/65 backend tests passing (Jest + Supertest)
 
 ---
 
 ## 💻 Development Workflow
 
-### Code Quality Standards
+### Code Quality
 
-Echo enforces consistent code quality through multiple automated layers. ESLint analyzes code for potential errors and style violations, while Prettier automatically formats code to match project conventions. Both tools run on every commit via Husky git hooks, preventing inconsistent code from entering the repository.
-
-Run manual checks at any time:
+Husky + ESLint + Prettier run on every commit:
 
 ```bash
-npm run format      # Format all code with Prettier
-npm run lint        # Check for linting issues
-npm run lint -- --fix  # Auto-fix linting problems
+npm run format          # Prettier formats everything
+npm run lint            # ESLint catches errors
+npm run lint -- --fix   # Auto-fix what's fixable
 ```
 
-### Commit Conventions
+Pre-commit hooks prevent messy code from sneaking in.
 
-The project follows Conventional Commits, validated by commitlint on every commit. Commits must follow this format:
+### Commit Messages
+
+I use [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```text
-<type>(<scope>): <subject>
-
-Examples:
-  feat(auth): implement JWT authentication with Passport
-  fix(users): resolve duplicate email validation error
-  docs(readme): update installation instructions
-  chore(deps): upgrade NestJS to 10.3.0
-  test(auth): add integration tests for protected routes
+feat(auth): add signup with bcrypt password hashing
+fix(messages): include author relation to show names
+docs(readme): rewrite in narrative style
+chore(deps): upgrade Prisma to 5.x
+test(auth): verify register returns 201 Created
 ```
 
-Husky enforces these rules through two git hooks: `pre-commit` runs lint-staged to format and lint changed files, while `commit-msg` validates the commit message structure. This automation ensures code quality without manual intervention.
+Husky validates commit messages—no `git commit -m "fixed stuff"` allowed.
 
 ### Testing
 
-The backend includes comprehensive testing with Jest. Run the test suite:
+Backend has 65 passing tests (Jest + Supertest):
 
 ```bash
 cd backend
-npm test              # Run all tests
-npm run test -- --watch  # Run tests in watch mode
+npm test                 # Run all tests
+npm run test -- --watch  # Watch mode for TDD
 ```
 
-Current test coverage includes authentication guards, Prisma module integration, and user endpoint integration tests. Frontend testing infrastructure with Playwright for E2E tests is planned for future implementation.
+Tests cover auth guards, Prisma integration, user endpoints, channel/message CRUD, and WebSocket gateway.
 
-### Production Builds
+### Building for Production
 
-Build optimized production artifacts:
+Build optimized artifacts:
 
 ```bash
 # Frontend
 cd frontend
-npm run build
-npm start
+npm run build  # Next.js static optimization
+npm start      # Production server
 
 # Backend
 cd backend
-npm run build
-npm start
+npm run build  # TypeScript → JavaScript
+npm start      # NestJS production mode
 ```
 
 ---
 
 ## 🚢 Deployment
 
-The application is containerized and ready for deployment. Docker Compose orchestrates all services for local development, while individual Dockerfiles enable deployment to container platforms. GitHub Actions provides continuous integration, running linting and tests on every push and pull request.
+Echo is Docker-ready and CI/CD-friendly:
 
-### Deployment Targets
+- **Frontend**: Deploy to Vercel (zero config with Next.js 15)
+- **Backend**: Deploy to Railway, Fly.io, or any container platform
+- **Database**: Use Neon, Supabase, or managed PostgreSQL
+- **CI/CD**: GitHub Actions runs lint + tests on every push
 
-The frontend is optimized for deployment to Vercel with Next.js 15's built-in optimizations. The backend can be deployed to Railway, Fly.io, or any container platform supporting NestJS applications. PostgreSQL can be hosted on Neon, Supabase, or any managed Postgres service.
+The Docker setup mirrors production—what works locally works in prod.
 
-### CI/CD Pipeline
+---
 
-GitHub Actions workflows automatically validate code quality and run tests before merging. The pipeline ensures all changes meet project standards before they reach the main branch.
+## 🔧 Troubleshooting
+
+### "Failed to fetch" or network errors
+
+Check backend health:
+
+```bash
+curl http://localhost:4000/health
+```
+
+Verify `NEXT_PUBLIC_BACKEND_URL` in `frontend/.env.local` matches your backend. Check browser console for CORS errors.
+
+### "Unauthorized" errors (401)
+
+1. Visit `/api/auth/token` in browser—should return `{"ok":true,"token":"eyJ..."}`
+2. If `{"ok":false,"token":null}`, sign in again
+3. Verify `NEXTAUTH_SECRET` matches in both frontend and backend `.env` files
+4. Clear cookies and restart servers
+
+### Messages show user IDs instead of names
+
+This was a bug—fixed by adding author relation in Prisma:
+
+```prisma
+model Message {
+  author   User?   @relation("MessageAuthor", ...)
+  authorId String?
+}
+```
+
+After schema change, run `npx prisma generate` in backend container and restart.
+
+### Sign-in button does nothing
+
+- Check NextAuth pages config in `frontend/lib/auth.ts` (should have `signIn: '/signin'`)
+- Clear browser cache for localhost
+- Look for JS errors in console
+
+### WebSocket not connecting
+
+- Sign in first (WebSocket requires auth)
+- Check JWT token at `/api/auth/token`
+- Verify `NEXTAUTH_SECRET` set in both frontend and backend
+
+### Database connection errors
+
+```bash
+docker ps  # PostgreSQL should be running
+cd backend
+npm run prisma:migrate:dev  # Apply migrations
+```
+
+Check `DATABASE_URL` in `backend/.env`.
+
+### Build fails with TypeScript errors
+
+```bash
+npm install  # From monorepo root
+cd frontend && rm -rf .next  # Clear Next.js cache
+```
+
+Verify shared types are installed: `npm install` in `shared/` workspace.
 
 ---
 
 ## 🤝 Contributing
 
-Echo welcomes contributions from developers who share the vision of building a modern communication platform. Whether you're fixing bugs, implementing features, improving documentation, or enhancing tests, your contributions help move the project forward.
+Pull requests welcome! Here's the flow:
 
-### Contribution Workflow
+1. Fork the repo and create a branch from `main`
+2. Make your changes (follow ESLint/Prettier rules)
+3. Write tests if adding features
+4. Commit with conventional format: `feat(scope): description`
+5. Open a PR with clear description
 
-Fork the repository and create a feature branch from `develop`. Implement your changes following the project's coding standards, ensuring ESLint and Prettier checks pass. Write tests for new functionality and verify existing tests still pass. Commit your changes using conventional commit messages, then push to your fork and open a pull request targeting the `develop` branch.
+Before submitting:
 
-Before submitting, verify that tests pass locally, code follows the established style guide, documentation reflects any changes, and commit messages follow conventional format. The automated CI pipeline will run additional checks when you open the pull request.
+- Run `npm run lint -- --fix` and `npm run format`
+- Verify `npm test` passes in backend
+- Test locally with Docker
 
-### Development Guidelines
+I value:
 
-Maintain TypeScript strict mode throughout the codebase. Follow NestJS best practices for backend code and Next.js App Router conventions for frontend code. Keep shared utilities generic and reusable. Write meaningful commit messages that explain the "why" behind changes, not just the "what".
+- TypeScript strict mode (no `any` types)
+- Meaningful commit messages (explain "why", not just "what")
+- Tests for new features
+- Documentation updates
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file for complete details.
+MIT License - see [LICENSE](./LICENSE) for details.
 
 Copyright © 2025 Bright (Nguyễn Nhật Quang)
 
 ---
 
-## 🙏 Acknowledgements
+## 🙏 Thanks
 
-Built with gratitude for the open-source community: Next.js Team for advancing React development, shadcn for accessible component design, the NestJS contributors for enterprise-grade Node.js architecture, Vercel for seamless deployment infrastructure, and Prisma for elegant database tooling.
+Built with open-source tools I love:
+
+- Next.js team for App Router and RSC
+- shadcn for beautiful, accessible components
+- NestJS contributors for solid backend architecture
+- Prisma for making databases less painful
+- Vercel for deployment that just works
 
 ---
 

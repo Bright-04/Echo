@@ -28,8 +28,12 @@ import { Logger } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service';
 import { MessagesService } from '../messages/messages.service';
 import { UsersService } from '../users/users.service';
+import { PrismaService } from '../prisma/prisma.service';
 
-type JwtUserPayload = { user?: { email?: string | null; name?: string | null } };
+type JwtUserPayload = {
+  sub?: string;
+  user?: { id?: string; email?: string | null; name?: string | null };
+};
 
 @WebSocketGateway({ cors: true })
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
@@ -42,6 +46,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     private authService: AuthService,
     private messagesService: MessagesService,
     private usersService: UsersService,
+    private prisma: PrismaService,
   ) {}
 
   afterInit(server: Server) {
@@ -77,6 +82,45 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     if (!channelId || typeof channelId !== 'string') {
       return { ok: false, error: 'channelId required' };
     }
+
+    // Verify user is member of the server this channel belongs to
+    try {
+      const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+      const userId =
+        typeof jwt === 'object'
+          ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
+          : null;
+
+      if (!userId || typeof userId !== 'string') {
+        return { ok: false, error: 'Authentication required' };
+      }
+
+      const channel = await this.prisma.channel.findUnique({
+        where: { id: channelId },
+        select: { serverId: true },
+      });
+
+      if (!channel) {
+        return { ok: false, error: 'Channel not found' };
+      }
+
+      const membership = await this.prisma.serverMember.findUnique({
+        where: {
+          userId_serverId: {
+            userId,
+            serverId: channel.serverId,
+          },
+        },
+      });
+
+      if (!membership) {
+        return { ok: false, error: 'You are not a member of this server' };
+      }
+    } catch (err) {
+      this.logger.error('Error verifying channel membership:', err);
+      return { ok: false, error: 'Failed to verify membership' };
+    }
+
     const room = this.roomFor(channelId);
     await client.join(room);
     return { ok: true };

@@ -1,3 +1,2 @@
-export { configuration, AppConfig } from './configuration';
-
+export { configuration } from './configuration';
 export type { AppConfig } from './configuration';

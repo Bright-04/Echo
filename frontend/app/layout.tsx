@@ -1,8 +1,10 @@
 import React from 'react';
 import './globals.css';
 import type { Metadata } from 'next';
+import { Toaster } from 'sonner';
 import Providers from './providers';
 import Sidebar from '../components/Sidebar';
+import { ConnectionBanner } from '../components/ConnectionBanner';
 
 export const metadata: Metadata = {
   title: 'Echo | Home',
@@ -14,10 +16,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <Providers>
+          <ConnectionBanner />
           <div className="min-h-screen flex bg-slate-50">
             <Sidebar />
             <div className="flex-1">{children}</div>
           </div>
+          <Toaster richColors position="top-right" />
         </Providers>
       </body>
     </html>

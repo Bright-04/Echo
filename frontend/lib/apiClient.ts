@@ -18,26 +18,40 @@ let cachedToken: string | null = null;
 let cachedExp = 0; // unix seconds
 
 async function refreshToken(): Promise<string | null> {
-  const token = await fetchJwt();
-  if (!token) {
+  try {
+    const token = await fetchJwt();
+    if (!token) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        'authFetch: No JWT token available from /api/auth/token - user may not be authenticated or session expired',
+      );
+      cachedToken = null;
+      cachedExp = 0;
+      return null;
+    }
+    // eslint-disable-next-line no-console
+    console.log('authFetch: JWT token refreshed successfully');
+
+    // try to decode exp from JWT without external deps
+    try {
+      const parts = token.split('.');
+      if (parts.length === 3) {
+        const payload = JSON.parse(atob(parts[1]));
+        if (payload && payload.exp) cachedExp = Number(payload.exp);
+      }
+    } catch {
+      cachedExp = 0;
+    }
+
+    cachedToken = token;
+    return cachedToken;
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('authFetch: Failed to fetch JWT token:', error);
     cachedToken = null;
     cachedExp = 0;
     return null;
   }
-
-  // try to decode exp from JWT without external deps
-  try {
-    const parts = token.split('.');
-    if (parts.length === 3) {
-      const payload = JSON.parse(atob(parts[1]));
-      if (payload && payload.exp) cachedExp = Number(payload.exp);
-    }
-  } catch {
-    cachedExp = 0;
-  }
-
-  cachedToken = token;
-  return cachedToken;
 }
 
 async function getToken(): Promise<string | null> {
@@ -47,23 +61,70 @@ async function getToken(): Promise<string | null> {
   return refreshToken();
 }
 
-export async function authFetch(input: RequestInfo, init: RequestInit = {}): Promise<Response> {
-  const token = await getToken();
-  const headers = new Headers(init.headers ?? undefined);
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+export async function authFetch(
+  input: RequestInfo,
+  init: RequestInit = {},
+  retryCount = 0,
+): Promise<Response> {
+  const maxRetries = 2;
 
-  const res = await fetch(input, { ...init, headers });
-
-  if (res.status === 401) {
-    // token may be expired or rotated, try once more
-    cachedToken = null;
-    cachedExp = 0;
-    const newToken = await getToken();
-    if (newToken) {
-      headers.set('Authorization', `Bearer ${newToken}`);
-      return fetch(input, { ...init, headers });
+  try {
+    const token = await getToken();
+    const headers = new Headers(init.headers ?? undefined);
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+      // eslint-disable-next-line no-console
+      console.log(
+        `authFetch: Making request to ${input} with token (${token.substring(0, 20)}...)`,
+      );
+    } else {
+      // eslint-disable-next-line no-console
+      console.warn(`authFetch: No token available, request to ${input} will be unauthenticated`);
+      // eslint-disable-next-line no-console
+      console.warn(
+        'authFetch: You need to sign in. Visit /api/auth/token to check session status.',
+      );
     }
-  }
 
-  return res;
+    const res = await fetch(input, { ...init, headers });
+
+    // Log response for debugging
+    if (!res.ok) {
+      // eslint-disable-next-line no-console
+      console.error(`authFetch: Request failed with ${res.status} ${res.statusText} for ${input}`, {
+        hasToken: !!token,
+        tokenPreview: token ? `${token.substring(0, 30)}...` : 'none',
+      });
+
+      if (res.status === 401 && !token) {
+        // eslint-disable-next-line no-console
+        console.error(
+          'authFetch: 401 Unauthorized - No JWT token available. Please sign in at the sidebar or homepage.',
+        );
+      }
+    }
+
+    // Handle 401 Unauthorized - token expired or invalid
+    if (res.status === 401 && retryCount < maxRetries) {
+      // Clear cached token and retry with fresh token
+      cachedToken = null;
+      cachedExp = 0;
+      const newToken = await getToken();
+      if (newToken) {
+        headers.set('Authorization', `Bearer ${newToken}`);
+        return fetch(input, { ...init, headers });
+      }
+    }
+
+    return res;
+  } catch (error) {
+    // Handle network errors with retry logic
+    if (retryCount < maxRetries) {
+      // Wait briefly before retrying (exponential backoff)
+      await new Promise((resolve) => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+      return authFetch(input, init, retryCount + 1);
+    }
+    // Re-throw after max retries
+    throw error;
+  }
 }

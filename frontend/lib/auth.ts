@@ -12,8 +12,6 @@ import type { NextAuthOptions } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 import type { Session } from 'next-auth';
 
-type Credentials = { email?: string; password?: string };
-
 export function getAuthOptions(): NextAuthOptions {
   const { NEXTAUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_ID, GITHUB_SECRET } =
     process.env;
@@ -41,39 +39,58 @@ export function getAuthOptions(): NextAuthOptions {
     CredentialsProvider({
       name: 'Credentials',
       credentials: {
-        email: { label: 'Email', type: 'text', placeholder: 'you@example.com' },
+        username: { label: 'Username or Email', type: 'text', placeholder: 'admin' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(credentials?: Credentials) {
-        if (!credentials || !credentials.email) return null;
-        const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+      async authorize(credentials?: Record<string, string>) {
+        console.log('[NextAuth] Credentials authorize called with:', credentials?.username);
 
-        try {
-          // Try to find existing user
-          const getRes = await fetch(`${backend}/users/${encodeURIComponent(credentials.email)}`);
-          if (getRes.ok) {
-            const user = await getRes.json();
-            return { id: user.id, email: user.email, name: user.name };
-          }
-
-          // If not found, create a lightweight user record (dev flow)
-          if (getRes.status === 404) {
-            const createRes = await fetch(`${backend}/users`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ email: credentials.email, name: undefined }),
-            });
-            if (createRes.ok) {
-              const created = await createRes.json();
-              return { id: created.id, email: created.email, name: created.name };
-            }
-          }
-        } catch (err) {
-          // eslint-disable-next-line no-console
-          console.error('Credentials authorize error', err);
+        if (!credentials || !credentials.username || !credentials.password) {
+          console.log('[NextAuth] No credentials provided');
+          return null;
         }
 
-        return null;
+        const backend =
+          process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+
+        console.log('[NextAuth] Using backend URL:', backend);
+
+        try {
+          // Call backend auth endpoint to validate credentials
+          const authRes = await fetch(`${backend}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: credentials.username,
+              password: credentials.password,
+            }),
+          });
+
+          console.log('[NextAuth] Auth response:', authRes.status);
+
+          if (authRes.ok) {
+            const user = await authRes.json();
+            console.log('[NextAuth] Authentication successful:', {
+              id: user.id,
+              email: user.email,
+              username: user.username,
+            });
+            return {
+              id: user.id,
+              email: user.email,
+              name: user.name || user.username,
+              username: user.username,
+              isAdmin: user.isAdmin,
+            };
+          }
+
+          console.log('[NextAuth] Authentication failed');
+          return null;
+        } catch (err) {
+          // eslint-disable-next-line no-console
+          console.error('[NextAuth] Credentials authorize error:', err);
+          return null;
+        }
       },
     }),
   );
@@ -92,25 +109,103 @@ export function getAuthOptions(): NextAuthOptions {
     providers,
     secret: NEXTAUTH_SECRET,
     session: { strategy: 'jwt' },
+    pages: {
+      signIn: '/signin',
+      signOut: '/signin',
+      error: '/signin',
+      newUser: '/channels',
+    },
     callbacks: {
-      async jwt({ token, user }): Promise<JWT> {
+      async jwt({ token, user, account }): Promise<JWT> {
+        console.log(
+          '[NextAuth JWT] Callback called. User present:',
+          !!user,
+          'Account:',
+          account?.provider,
+        );
+
         // Attach basic user info to the token on first sign in
         if (user) {
-          const t = token as JWT & { user?: { name?: string; email?: string; image?: string } };
+          console.log('[NextAuth JWT] Storing user data. ID:', user.id, 'Email:', user.email);
+
+          // For OAuth providers, ensure user exists in backend database
+          if (account && (account.provider === 'google' || account.provider === 'github')) {
+            console.log(
+              '[NextAuth JWT] OAuth sign-in detected, ensuring user exists in backend...',
+            );
+            const backend =
+              process.env.BACKEND_URL ||
+              process.env.NEXT_PUBLIC_BACKEND_URL ||
+              'http://localhost:4000';
+
+            try {
+              // Create or get existing user
+              const createRes = await fetch(`${backend}/users`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  email: user.email,
+                  name: user.name,
+                  avatarUrl: user.image,
+                }),
+              });
+
+              if (createRes.ok) {
+                const backendUser = await createRes.json();
+                console.log('[NextAuth JWT] Backend user created/found:', backendUser.id);
+                // Use backend user ID for consistency
+                user.id = backendUser.id;
+              } else {
+                console.error(
+                  '[NextAuth JWT] Failed to create/get backend user:',
+                  createRes.status,
+                );
+              }
+            } catch (err) {
+              console.error('[NextAuth JWT] Error creating backend user:', err);
+            }
+          }
+
+          // CRITICAL: Store user.id in token.sub for backend JWT validation
+          token.sub = user.id;
+          token.email = user.email ?? token.email;
+          token.name = user.name ?? token.name;
+
+          const t = token as JWT & {
+            user?: { name?: string; email?: string; image?: string; username?: string };
+            username?: string;
+            isAdmin?: boolean;
+          };
           t.user = {
             name: user.name ?? undefined,
             email: user.email ?? undefined,
             image: user.image ?? undefined,
+            username: (user as { username?: string }).username ?? undefined,
           };
+          t.username = (user as { username?: string }).username;
+          t.isAdmin = (user as { isAdmin?: boolean }).isAdmin;
+
+          console.log('[NextAuth JWT] Token created with sub:', token.sub);
           return t;
         }
+
+        console.log('[NextAuth JWT] No user, returning existing token. Sub:', token.sub);
         return token;
       },
       async session({ session, token }): Promise<Session> {
+        console.log('[NextAuth Session] Callback called. Token sub:', token.sub);
+
         // Merge token.user into session.user for easy access on the client
-        const t = token as JWT & { user?: { name?: string; email?: string; image?: string } };
+        const t = token as JWT & {
+          user?: { name?: string; email?: string; image?: string; username?: string };
+          username?: string;
+          isAdmin?: boolean;
+        };
         if (t.user) {
           session.user = { ...(session.user ?? {}), ...t.user } as Session['user'];
+          (session.user as { username?: string; isAdmin?: boolean }).username = t.username;
+          (session.user as { username?: string; isAdmin?: boolean }).isAdmin = t.isAdmin;
+          console.log('[NextAuth Session] Session user set:', session.user?.email);
         }
         return session;
       },

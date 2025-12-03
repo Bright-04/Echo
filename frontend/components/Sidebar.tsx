@@ -2,22 +2,52 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, usePathname } from 'next/navigation';
+import { useSession, signIn, signOut } from 'next-auth/react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/Button';
+import { Plus, ServerIcon, Hash, User, LogOut } from 'lucide-react';
+import { authFetch } from '@/lib/apiClient';
+import { CreateChannelDialog } from './CreateChannelDialog';
+import type { Channel } from '@/lib/types';
 
 type Server = { id: string; name: string };
-type Channel = { id: string; serverId: string; name: string };
 
 export default function Sidebar() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { data: session } = useSession();
   const [servers, setServers] = useState<Server[]>([]);
   const [channelsByServer, setChannelsByServer] = useState<Record<string, Channel[]>>({});
+  const [createChannelDialogOpen, setCreateChannelDialogOpen] = useState(false);
+  const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
   const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
   useEffect(() => {
     let mounted = true;
 
     async function load() {
+      // Only load servers if user is authenticated
+      if (!session?.user) {
+        setServers([]);
+        setChannelsByServer({});
+        return;
+      }
+
       try {
-        const sres = await fetch(`${backend}/servers`);
-        if (!sres.ok) return;
+        const sres = await authFetch(`${backend}/servers`);
+        if (!sres.ok) {
+          if (sres.status === 401) {
+            toast.error('Session expired', {
+              description: 'Please sign out and sign back in to continue.',
+              action: {
+                label: 'Sign Out',
+                onClick: () => signOut(),
+              },
+            });
+          }
+          return;
+        }
         const sv: Server[] = await sres.json();
         if (!mounted) return;
         setServers(sv);
@@ -27,7 +57,7 @@ export default function Sidebar() {
         await Promise.all(
           sv.map(async (server) => {
             try {
-              const cres = await fetch(
+              const cres = await authFetch(
                 `${backend}/channels?serverId=${encodeURIComponent(server.id)}`,
               );
               if (!cres.ok) return;
@@ -42,6 +72,15 @@ export default function Sidebar() {
       } catch (e) {
         // eslint-disable-next-line no-console
         console.error('Sidebar load error', e);
+        if (e instanceof Error && e.message.includes('401')) {
+          toast.error('Authentication failed', {
+            description: 'Your session may have expired. Please sign in again.',
+            action: {
+              label: 'Sign In',
+              onClick: () => signIn(),
+            },
+          });
+        }
       }
     }
 
@@ -49,26 +88,223 @@ export default function Sidebar() {
     return () => {
       mounted = false;
     };
-  }, [backend]);
+  }, [backend, session]);
+
+  const handleChannelCreated = (channel: Channel) => {
+    setChannelsByServer((prev) => ({
+      ...prev,
+      [channel.serverId]: [...(prev[channel.serverId] || []), channel],
+    }));
+    setCreateChannelDialogOpen(false);
+  };
+
+  const openCreateChannelDialog = (serverId: string) => {
+    setSelectedServerId(serverId);
+    setCreateChannelDialogOpen(true);
+  };
+
+  const getInitials = (name?: string | null, email?: string | null) => {
+    if (name) {
+      const parts = name.split(' ');
+      if (parts.length >= 2) {
+        return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+      }
+      return name.substring(0, 2).toUpperCase();
+    }
+    if (email) {
+      return email.substring(0, 2).toUpperCase();
+    }
+    return 'U';
+  };
+
+  // Determine active server and channel from pathname
+  const activeServerId = pathname?.match(/\/servers\/([^/]+)/)?.[1];
+  const activeChannelId = pathname?.match(/\/channels\/([^/]+)/)?.[1];
+
+  // Find active server from active channel
+  const activeChannelServerId = activeChannelId
+    ? Object.entries(channelsByServer).find(([, channels]) =>
+        channels.some((c) => c.id === activeChannelId),
+      )?.[0]
+    : null;
 
   return (
-    <aside className="w-64 min-h-screen border-r p-4 bg-white">
-      <h3 className="text-lg font-semibold mb-3">Servers</h3>
-      <ul className="space-y-3">
-        {servers.length === 0 && <li className="text-sm text-gray-500">No servers</li>}
-        {servers.map((s) => (
-          <li key={s.id}>
-            <div className="font-medium">{s.name}</div>
-            <ul className="ml-3 mt-2">
-              {(channelsByServer[s.id] ?? []).map((c) => (
-                <li key={c.id} className="text-sm">
-                  <Link href={`/channels/${c.id}`}>#{c.name}</Link>
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+    <aside className="w-64 min-h-screen border-r flex flex-col bg-background">
+      {/* Brand / Home Link */}
+      <div className="px-4 py-3 border-b">
+        <Link href="/" aria-label="Go to Echo homepage" className="inline-flex items-center gap-2">
+          <span className="text-2xl font-black tracking-widest select-none bg-clip-text text-transparent bg-gradient-to-r from-primary to-indigo-500">
+            ECHO
+          </span>
+        </Link>
+      </div>
+      {/* User Profile Section */}
+      <div className="p-4 border-b">
+        {session?.user ? (
+          <div className="flex items-center gap-3 mb-3">
+            <div className="relative w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+              {session.user.image ? (
+                <img
+                  src={session.user.image}
+                  alt="Avatar"
+                  className="w-10 h-10 rounded-full object-cover"
+                />
+              ) : (
+                <span className="text-sm font-semibold text-primary">
+                  {getInitials(session.user.name, session.user.email)}
+                </span>
+              )}
+              {/* Online status indicator */}
+              <div
+                className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-background rounded-full"
+                title="Online"
+              />
+            </div>
+            <div
+              className="flex-1 min-w-0"
+              title={`${session.user.name || session.user.email}\n${session.user.email}`}
+            >
+              <p className="text-sm font-medium truncate">
+                {session.user.name || session.user.email}
+              </p>
+              <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />
+                {session.user.email}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/signin')}
+              className="w-full"
+            >
+              Sign In
+            </Button>
+          </div>
+        )}
+        <div className="flex gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push('/profile')}
+            className="flex-1 hover:bg-accent"
+            title="View profile and settings"
+            disabled={!session?.user}
+          >
+            <User className="h-4 w-4" />
+            <span className="sr-only">Profile</span>
+          </Button>
+          {session?.user && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => signOut()}
+              className="flex-1 hover:bg-destructive/10 hover:text-destructive"
+              title="Sign out of your account"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="sr-only">Sign Out</span>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Servers Section */}
+      <div className="flex-1 overflow-y-auto p-4">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold">Servers</h3>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push('/servers')}
+            className="h-8 w-8 p-0"
+            title="Browse servers"
+          >
+            <Plus className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <ul className="space-y-4">
+          {servers.length === 0 && (
+            <li className="text-sm text-muted-foreground py-4 text-center">
+              <ServerIcon className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p>No servers yet</p>
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => router.push('/servers')}
+                className="mt-2"
+              >
+                Browse servers
+              </Button>
+            </li>
+          )}
+          {servers.map((s) => {
+            const isActiveServer = activeServerId === s.id || activeChannelServerId === s.id;
+            return (
+              <li key={s.id} className="group">
+                <div className="flex items-center justify-between mb-2">
+                  <div
+                    className={`flex items-center gap-2 font-medium cursor-pointer hover:text-primary transition-colors ${
+                      isActiveServer ? 'text-primary font-semibold' : ''
+                    }`}
+                    onClick={() => router.push(`/servers/${s.id}`)}
+                  >
+                    <ServerIcon className="h-4 w-4" />
+                    <span>{s.name}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => openCreateChannelDialog(s.id)}
+                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Create channel"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                </div>
+                <ul className="ml-6 space-y-1">
+                  {(channelsByServer[s.id] ?? []).length === 0 ? (
+                    <li className="text-xs text-muted-foreground py-1">No channels yet</li>
+                  ) : (
+                    (channelsByServer[s.id] ?? []).map((c) => {
+                      const isActiveChannel = activeChannelId === c.id;
+                      return (
+                        <li key={c.id} className="text-sm">
+                          <Link
+                            href={`/channels/${c.id}`}
+                            className={`flex items-center gap-2 py-1 px-2 rounded hover:bg-accent hover:text-accent-foreground transition-colors ${
+                              isActiveChannel
+                                ? 'bg-accent text-accent-foreground font-medium border-l-2 border-primary'
+                                : ''
+                            }`}
+                          >
+                            <Hash className="h-3 w-3" />
+                            {c.name}
+                          </Link>
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {/* Create Channel Dialog */}
+      {selectedServerId && (
+        <CreateChannelDialog
+          serverId={selectedServerId}
+          open={createChannelDialogOpen}
+          onOpenChange={setCreateChannelDialogOpen}
+          onChannelCreated={handleChannelCreated}
+        />
+      )}
     </aside>
   );
 }

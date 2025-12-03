@@ -1,8 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import * as path from 'path';
-import * as fs from 'fs';
 // Resolve socket.io-client dynamically so tests can be skipped if not installed
 let hasSocketClient = true;
 let io: (url: string, opts?: Record<string, unknown>) => SocketClient;
@@ -34,15 +32,11 @@ const maybeIt: jest.It = (hasSocketClient ? it : it.skip) as jest.It;
 describe('WebSocket Gateway (e2e)', () => {
   let app: INestApplication;
   let baseURL: string;
-  const dbFile = path.join(__dirname, '..', 'tmp', 'ws-gateway-e2e.db');
-  const NEXTAUTH_SECRET = 'test-secret';
+  // Environment loaded from .env.test via jest.setup.ts
+  const NEXTAUTH_SECRET =
+    process.env.TEST_NEXTAUTH_SECRET || process.env.NEXTAUTH_SECRET || 'test-secret';
 
   beforeAll(async () => {
-    process.env.NEXTAUTH_SECRET = NEXTAUTH_SECRET;
-
-    process.env.DATABASE_URL = `file:${dbFile.replace(/\\/g, '/')}`;
-    fs.mkdirSync(path.dirname(dbFile), { recursive: true });
-
     const moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({
@@ -58,30 +52,26 @@ describe('WebSocket Gateway (e2e)', () => {
     }).compile();
 
     const prisma = moduleRef.get(PrismaService);
-    // create tables
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS User (
-        id TEXT PRIMARY KEY,
-        email TEXT NOT NULL UNIQUE,
-        name TEXT,
-        avatarUrl TEXT,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
-
-    await prisma.$executeRawUnsafe(
-      `CREATE TABLE IF NOT EXISTS Message (
-        id TEXT PRIMARY KEY,
-        channelId TEXT NOT NULL,
-        authorId TEXT,
-        content TEXT NOT NULL,
-        createdAt DATETIME NOT NULL DEFAULT (datetime('now'))
-      );`,
-    );
+    // Database schema already exists, no need to create tables
 
     // seed user
     await prisma.$executeRawUnsafe(
-      `INSERT INTO User (id, email, name) VALUES ('user-ws-1', 'user.ws@example.com', 'WS User');`,
+      `INSERT INTO "User" (id, email, name) VALUES ('user-ws-1', 'user.ws@example.com', 'WS User');`,
+    );
+
+    // Create server for testing channel membership
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "Server" (id, name, "ownerId") VALUES ('server-ws-1', 'WS Test Server', 'user-ws-1');`,
+    );
+
+    // Add user as server member
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "server_members" (id, "userId", "serverId", role) VALUES ('member-ws-1', 'user-ws-1', 'server-ws-1', 'OWNER');`,
+    );
+
+    // Create channel for testing
+    await prisma.$executeRawUnsafe(
+      `INSERT INTO "Channel" (id, "serverId", name, type) VALUES ('chan-ws-1', 'server-ws-1', 'test-channel', 'TEXT');`,
     );
 
     app = moduleRef.createNestApplication();
@@ -97,13 +87,17 @@ describe('WebSocket Gateway (e2e)', () => {
   });
 
   afterAll(async () => {
-    if (app) await app.close();
-    try {
-      fs.unlinkSync(dbFile);
-    } catch (e) {
-      // ignore cleanup errors
-      // eslint-disable-next-line no-console
-      console.debug('Could not remove e2e DB file:', (e as Error).message ?? e);
+    if (app) {
+      const prisma = app.get(PrismaService);
+      // Clean up test data
+      try {
+        await prisma.$executeRawUnsafe(
+          `TRUNCATE TABLE "Message", "Channel", "server_members", "Server", "User" CASCADE;`,
+        );
+      } catch (e) {
+        // Ignore errors during cleanup
+      }
+      await app.close();
     }
   });
 
@@ -131,7 +125,10 @@ describe('WebSocket Gateway (e2e)', () => {
   });
 
   maybeIt('joins channel and sends message with valid token', async () => {
-    const token = jwt.sign({ user: { email: 'user.ws@example.com' } }, NEXTAUTH_SECRET);
+    const token = jwt.sign(
+      { sub: 'user-ws-1', user: { id: 'user-ws-1', email: 'user.ws@example.com' } },
+      NEXTAUTH_SECRET,
+    );
 
     const client = io(baseURL, {
       transports: ['websocket'],

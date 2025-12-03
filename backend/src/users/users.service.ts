@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type CreateUserDto = {
   email: string;
   name?: string | null;
   avatarUrl?: string | null;
+  username?: string;
+  password?: string;
+  isAdmin?: boolean;
 };
 
 @Injectable()
@@ -22,8 +26,51 @@ export class UsersService {
     });
   }
 
+  async createWithPassword(data: {
+    email: string;
+    username: string;
+    password: string;
+    name?: string;
+  }) {
+    // Hash password before storing
+    const hashedPassword = await bcrypt.hash(data.password, 10);
+
+    return this.prisma.user.create({
+      data: {
+        email: data.email,
+        username: data.username,
+        password: hashedPassword,
+        name: data.name || data.username,
+        isAdmin: false,
+      },
+    });
+  }
+
   async findByEmail(email: string) {
     return this.prisma.user.findUnique({ where: { email } });
+  }
+
+  async findByUsername(username: string) {
+    return this.prisma.user.findUnique({ where: { username } });
+  }
+
+  async findByEmailOrUsername(identifier: string) {
+    // Try to find by username first, then by email
+    const user = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ username: identifier }, { email: identifier }],
+      },
+    });
+    return user;
+  }
+
+  async validatePassword(user: { password?: string | null }, password: string): Promise<boolean> {
+    if (!user.password) return false;
+    return bcrypt.compare(password, user.password);
+  }
+
+  async findById(id: string) {
+    return this.prisma.user.findUnique({ where: { id } });
   }
 
   async findAll() {
