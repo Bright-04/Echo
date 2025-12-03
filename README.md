@@ -210,7 +210,12 @@ GITHUB_ID="your-github-client-id"
 GITHUB_SECRET="your-github-client-secret"
 ```
 
-**Important:** `NEXT_PUBLIC_BACKEND_URL` is used by client-side code, while `BACKEND_URL` is for server-side API calls.
+**Important Notes:**
+
+- `NEXT_PUBLIC_BACKEND_URL` is used by client-side code (browser), while `BACKEND_URL` is for server-side API calls
+- `NEXTAUTH_SECRET` must match the JWT secret used by the backend for token validation
+- The backend expects this secret in its own `.env` as `NEXTAUTH_SECRET` (not `JWT_SECRET`)
+- OAuth providers are optional; you can use email/password authentication via the Credentials provider
 
 ### Running with Docker
 
