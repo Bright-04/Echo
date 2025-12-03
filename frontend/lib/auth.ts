@@ -46,7 +46,8 @@ export function getAuthOptions(): NextAuthOptions {
       },
       async authorize(credentials?: Credentials) {
         if (!credentials || !credentials.email) return null;
-        const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+        const backend =
+          process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
         try {
           // Try to find existing user
