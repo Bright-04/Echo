@@ -17,6 +17,20 @@ export class ChannelsService {
     return this.prisma.channel.findMany({ orderBy: { createdAt: 'asc' } });
   }
 
+  async findAllForUser(userId: string) {
+    // Return channels from servers where user is a member
+    return this.prisma.channel.findMany({
+      where: {
+        server: {
+          members: {
+            some: { userId },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
   async findByServer(serverId: string) {
     return this.prisma.channel.findMany({ where: { serverId }, orderBy: { createdAt: 'asc' } });
   }

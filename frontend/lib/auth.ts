@@ -113,12 +113,55 @@ export function getAuthOptions(): NextAuthOptions {
     secret: NEXTAUTH_SECRET,
     session: { strategy: 'jwt' },
     callbacks: {
-      async jwt({ token, user }): Promise<JWT> {
-        console.log('[NextAuth JWT] Callback called. User present:', !!user);
+      async jwt({ token, user, account }): Promise<JWT> {
+        console.log(
+          '[NextAuth JWT] Callback called. User present:',
+          !!user,
+          'Account:',
+          account?.provider,
+        );
 
         // Attach basic user info to the token on first sign in
         if (user) {
           console.log('[NextAuth JWT] Storing user data. ID:', user.id, 'Email:', user.email);
+
+          // For OAuth providers, ensure user exists in backend database
+          if (account && (account.provider === 'google' || account.provider === 'github')) {
+            console.log(
+              '[NextAuth JWT] OAuth sign-in detected, ensuring user exists in backend...',
+            );
+            const backend =
+              process.env.BACKEND_URL ||
+              process.env.NEXT_PUBLIC_BACKEND_URL ||
+              'http://localhost:4000';
+
+            try {
+              // Create or get existing user
+              const createRes = await fetch(`${backend}/users`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  email: user.email,
+                  name: user.name,
+                  avatarUrl: user.image,
+                }),
+              });
+
+              if (createRes.ok) {
+                const backendUser = await createRes.json();
+                console.log('[NextAuth JWT] Backend user created/found:', backendUser.id);
+                // Use backend user ID for consistency
+                user.id = backendUser.id;
+              } else {
+                console.error(
+                  '[NextAuth JWT] Failed to create/get backend user:',
+                  createRes.status,
+                );
+              }
+            } catch (err) {
+              console.error('[NextAuth JWT] Error creating backend user:', err);
+            }
+          }
 
           // CRITICAL: Store user.id in token.sub for backend JWT validation
           token.sub = user.id;
@@ -146,7 +189,7 @@ export function getAuthOptions(): NextAuthOptions {
         const t = token as JWT & { user?: { name?: string; email?: string; image?: string } };
         if (t.user) {
           session.user = { ...(session.user ?? {}), ...t.user } as Session['user'];
-          console.log('[NextAuth Session] Session user set:', session.user.email);
+          console.log('[NextAuth Session] Session user set:', session.user?.email);
         }
         return session;
       },

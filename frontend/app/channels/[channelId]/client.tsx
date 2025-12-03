@@ -6,6 +6,7 @@ import { useSocket } from '../../hooks/useSocket';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/Button';
+import { authFetch } from '@/lib/apiClient';
 
 type Message = {
   id: string;
@@ -30,7 +31,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       setLoading(true);
       setError(null);
       const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
-      const res = await fetch(`${backend}/channels/${channelId}/messages`);
+      const res = await authFetch(`${backend}/channels/${channelId}/messages`);
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ message: 'Failed to fetch messages' }));
         throw new Error(errorData.message || 'Failed to fetch messages');
