@@ -27,10 +27,36 @@ Optional for OAuth:
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` - For Google OAuth
 - `GITHUB_ID` and `GITHUB_SECRET` - For GitHub OAuth
 
+## API Endpoints & RBAC
+
+All endpoints require JWT authentication via `Authorization: Bearer <token>` header.
+
+**Server Management:**
+
+- `POST /servers` - Create new server (authenticated users; creator becomes OWNER)
+- `GET /servers` - List all servers (authenticated users)
+- `GET /servers/:id` - Get server details (authenticated users)
+- `DELETE /servers/:id` - Delete server (requires OWNER role)
+
+**Channel Management:**
+
+- `POST /channels` - Create channel (requires OWNER or ADMIN role in the server)
+- `GET /channels` - List all channels (authenticated users)
+- `GET /channels?serverId=xxx` - List channels in a server (authenticated users)
+- `GET /channels/:id` - Get channel details (authenticated users)
+- `DELETE /channels/:id` - Delete channel (requires OWNER or ADMIN role)
+
+**Roles:**
+
+- `OWNER` - Full control over server (delete server, manage channels, manage members)
+- `ADMIN` - Manage channels and members (cannot delete server)
+- `MEMBER` - Read-only access (view channels and messages)
+
 Notes:
 
-- This is intentionally small: expand into a full NestJS project when ready.
-- The JWT middleware is a simple express-style verifier. For production use, integrate proper guards and role checks.
+- Server creator is automatically assigned OWNER role via ServerMember table
+- Role checks are enforced by `RolesGuard` which queries the `ServerMember` table
+- All endpoints use `AuthGuard('jwt')` for authentication and `RolesGuard` for authorization
 
 Typed config (example)
 

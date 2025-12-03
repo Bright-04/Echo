@@ -45,7 +45,9 @@ export class RolesGuard implements CanActivate {
       (jwtUser.user && typeof jwtUser.user === 'object'
         ? (jwtUser.user as Record<string, unknown>).id
         : null);
-    if (!userId) throw new ForbiddenException('User ID not found in token');
+    if (!userId || typeof userId !== 'string') {
+      throw new ForbiddenException('User ID not found in token');
+    }
 
     // Determine serverId from route context
     const serverId = await this.extractServerId(request);

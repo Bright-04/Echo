@@ -1,12 +1,33 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
+import { Role } from '@prisma/client';
+
 @Injectable()
 export class ServersService {
   constructor(private prisma: PrismaService) {}
 
-  async create(data: CreateServerDto) {
-    return this.prisma.server.create({ data });
+  async create(data: CreateServerDto, ownerId: string) {
+    // Create server and ServerMember in a transaction
+    return this.prisma.$transaction(async (tx) => {
+      const server = await tx.server.create({
+        data: {
+          name: data.name,
+          ownerId,
+        },
+      });
+
+      // Create ServerMember with OWNER role
+      await tx.serverMember.create({
+        data: {
+          userId: ownerId,
+          serverId: server.id,
+          role: Role.OWNER,
+        },
+      });
+
+      return server;
+    });
   }
 
   async findById(id: string) {
