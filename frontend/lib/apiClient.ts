@@ -47,23 +47,41 @@ async function getToken(): Promise<string | null> {
   return refreshToken();
 }
 
-export async function authFetch(input: RequestInfo, init: RequestInit = {}): Promise<Response> {
-  const token = await getToken();
-  const headers = new Headers(init.headers ?? undefined);
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+export async function authFetch(
+  input: RequestInfo,
+  init: RequestInit = {},
+  retryCount = 0,
+): Promise<Response> {
+  const maxRetries = 2;
 
-  const res = await fetch(input, { ...init, headers });
+  try {
+    const token = await getToken();
+    const headers = new Headers(init.headers ?? undefined);
+    if (token) headers.set('Authorization', `Bearer ${token}`);
 
-  if (res.status === 401) {
-    // token may be expired or rotated, try once more
-    cachedToken = null;
-    cachedExp = 0;
-    const newToken = await getToken();
-    if (newToken) {
-      headers.set('Authorization', `Bearer ${newToken}`);
-      return fetch(input, { ...init, headers });
+    const res = await fetch(input, { ...init, headers });
+
+    // Handle 401 Unauthorized - token expired or invalid
+    if (res.status === 401 && retryCount < maxRetries) {
+      // Clear cached token and retry with fresh token
+      cachedToken = null;
+      cachedExp = 0;
+      const newToken = await getToken();
+      if (newToken) {
+        headers.set('Authorization', `Bearer ${newToken}`);
+        return fetch(input, { ...init, headers });
+      }
     }
-  }
 
-  return res;
+    return res;
+  } catch (error) {
+    // Handle network errors with retry logic
+    if (retryCount < maxRetries) {
+      // Wait briefly before retrying (exponential backoff)
+      await new Promise((resolve) => setTimeout(resolve, Math.pow(2, retryCount) * 1000));
+      return authFetch(input, init, retryCount + 1);
+    }
+    // Re-throw after max retries
+    throw error;
+  }
 }

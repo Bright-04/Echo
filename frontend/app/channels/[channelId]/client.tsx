@@ -1,7 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
+import { AlertCircle, Hash, Send } from 'lucide-react';
 import { useSocket } from '../../hooks/useSocket';
+import { ErrorAlert } from '@/components/ui/error-alert';
+import { MessageSkeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/Button';
 
 type Message = {
   id: string;
@@ -14,33 +18,37 @@ type Message = {
 export default function ClientChannel({ channelId }: { channelId: string }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [content, setContent] = useState('');
+  const [sendError, setSendError] = useState<string | null>(null);
   const { joinChannel, sendMessage, isConnected } = useSocket((msg) => {
     setMessages((prev) => [...prev, msg]);
   });
 
-  useEffect(() => {
-    let mounted = true;
-    async function load() {
-      try {
-        const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
-        const res = await fetch(`${backend}/channels/${channelId}/messages`);
-        if (!res.ok) throw new Error('Failed to fetch messages');
-        const data = await res.json();
-        if (mounted) setMessages(data);
-      } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error('Failed to load messages', e);
-      } finally {
-        if (mounted) setLoading(false);
+  const loadMessages = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+      const res = await fetch(`${backend}/channels/${channelId}/messages`);
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ message: 'Failed to fetch messages' }));
+        throw new Error(errorData.message || 'Failed to fetch messages');
       }
+      const data = await res.json();
+      setMessages(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'An unexpected error occurred');
+      // eslint-disable-next-line no-console
+      console.error('Failed to load messages', e);
+    } finally {
+      setLoading(false);
     }
-
-    load();
-    return () => {
-      mounted = false;
-    };
   }, [channelId]);
+
+  useEffect(() => {
+    loadMessages();
+  }, [loadMessages]);
 
   useEffect(() => {
     if (joinChannel) joinChannel(channelId);
@@ -49,56 +57,115 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!content.trim()) return;
+    if (!isConnected) {
+      setSendError('Not connected to chat server. Please sign in.');
+      return;
+    }
     try {
+      setSendError(null);
       sendMessage(channelId, content.trim());
       setContent('');
     } catch (err) {
+      setSendError(err instanceof Error ? err.message : 'Failed to send message');
       // eslint-disable-next-line no-console
       console.error('Failed to send message', err);
     }
   };
 
   return (
-    <main className="p-4">
-      <h2 className="text-lg font-medium mb-2">Channel: {channelId}</h2>
-      <div className="mb-4">
-        <p className="text-sm text-gray-500">
-          Socket: {isConnected ? '🟢 connected' : '🔴 disconnected'}
-        </p>
+    <main className="flex flex-col h-screen max-h-screen">
+      {/* Header */}
+      <div className="border-b p-4 bg-background">
+        <div className="flex items-center gap-2 mb-2">
+          <Hash className="h-5 w-5 text-muted-foreground" />
+          <h2 className="text-lg font-semibold">Channel {channelId}</h2>
+        </div>
+        <div className="flex items-center gap-2 text-sm">
+          <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
+          <span className="text-muted-foreground">
+            {isConnected ? 'Connected' : 'Disconnected'}
+          </span>
+        </div>
         {!isConnected && (
-          <p className="text-sm text-amber-600 mt-1">
-            ⚠️ Not connected. Please{' '}
-            <a href="/api/auth/signin" className="underline font-medium">
-              sign in
-            </a>{' '}
-            to enable real-time chat.
-          </p>
+          <div className="mt-2 flex items-start gap-2 p-2 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-md">
+            <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800 dark:text-amber-200">
+              Real-time chat unavailable.{' '}
+              <a
+                href="/api/auth/signin"
+                className="underline font-medium hover:text-amber-900 dark:hover:text-amber-100"
+              >
+                Sign in
+              </a>{' '}
+              to enable live messaging.
+            </p>
+          </div>
         )}
       </div>
 
-      {loading ? (
-        <p>Loading messages…</p>
-      ) : (
-        <ul className="space-y-2 mb-4">
-          {messages.map((m) => (
-            <li key={m.id} className="p-2 border rounded">
-              <div className="text-sm text-gray-600">{m.authorId ?? 'unknown'}</div>
-              <div>{m.content}</div>
-              <div className="text-xs text-gray-400">{new Date(m.createdAt).toLocaleString()}</div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto p-4">
+        {loading && (
+          <div className="space-y-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <MessageSkeleton key={i} />
+            ))}
+          </div>
+        )}
 
-      <form onSubmit={handleSend} className="flex gap-2">
-        <input
-          className="flex-1 border px-3 py-2 rounded"
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          placeholder="Write a message..."
-        />
-        <button className="px-4 py-2 bg-blue-600 text-white rounded">Send</button>
-      </form>
+        {error && !loading && (
+          <ErrorAlert title="Failed to load messages" message={error} onRetry={loadMessages} />
+        )}
+
+        {!loading && !error && messages.length === 0 && (
+          <div className="text-center py-12 text-muted-foreground">
+            <Hash className="h-12 w-12 mx-auto mb-2 opacity-50" />
+            <p>No messages yet. Start the conversation!</p>
+          </div>
+        )}
+
+        {!loading && !error && messages.length > 0 && (
+          <ul className="space-y-3">
+            {messages.map((m) => (
+              <li
+                key={m.id}
+                className="p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
+              >
+                <div className="flex items-baseline gap-2 mb-1">
+                  <span className="text-sm font-semibold text-foreground">
+                    {m.authorId ?? 'Unknown User'}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(m.createdAt).toLocaleString()}
+                  </span>
+                </div>
+                <p className="text-sm text-foreground">{m.content}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Input */}
+      <div className="border-t p-4 bg-background">
+        {sendError && (
+          <div className="mb-2 p-2 bg-destructive/10 border border-destructive/20 rounded-md">
+            <p className="text-xs text-destructive">{sendError}</p>
+          </div>
+        )}
+        <form onSubmit={handleSend} className="flex gap-2">
+          <input
+            className="flex-1 px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder={isConnected ? 'Write a message...' : 'Sign in to send messages'}
+            disabled={!isConnected}
+          />
+          <Button type="submit" disabled={!isConnected || !content.trim()}>
+            <Send className="h-4 w-4" />
+          </Button>
+        </form>
+      </div>
     </main>
   );
 }
