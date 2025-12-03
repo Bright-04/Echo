@@ -32,9 +32,14 @@ export async function getServers(): Promise<Server[]> {
 
   if (!response.ok) {
     const error: ApiError = await response.json().catch(() => ({
-      message: 'Failed to fetch servers',
+      message:
+        response.status === 401
+          ? 'Authentication required. Please sign in again.'
+          : `Failed to fetch servers (${response.status} ${response.statusText})`,
       statusCode: response.status,
     }));
+    // eslint-disable-next-line no-console
+    console.error('getServers failed:', { status: response.status, message: error.message });
     throw new Error(error.message);
   }
 

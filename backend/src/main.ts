@@ -5,10 +5,14 @@ import { AppModule } from './app.module';
 import { ConfigType } from '@nestjs/config';
 import { configuration } from './config/configuration';
 import { ValidationPipe } from '@nestjs/common';
+import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   // Enable global validation for incoming DTOs
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  // Enable logging interceptor for debugging
+  app.useGlobalInterceptors(new LoggingInterceptor());
   app.use(json());
   // Enable CORS for frontend during development. Honor NEXT_PUBLIC_BACKEND_URL if provided.
   const frontendOrigin =

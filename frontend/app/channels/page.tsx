@@ -6,6 +6,7 @@ import { Hash } from 'lucide-react';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ChannelListSkeleton } from '@/components/ui/skeleton';
+import { authFetch } from '@/lib/apiClient';
 
 type Channel = { id: string; name: string; serverId?: string };
 
@@ -19,7 +20,7 @@ export default function ChannelsPage() {
       setLoading(true);
       setError(null);
       const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
-      const res = await fetch(`${backend}/channels`);
+      const res = await authFetch(`${backend}/channels`);
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ message: 'Failed to fetch channels' }));
         throw new Error(errorData.message || 'Failed to fetch channels');

@@ -2,14 +2,17 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession, signIn } from 'next-auth/react';
+import { toast } from 'sonner';
 import { getServers } from '@/lib/api/servers';
 import type { Server } from '@/lib/types';
 import { Button } from '@/components/ui/Button';
 import { ServerCard } from '@/components/ServerCard';
 import { CreateServerDialog } from '@/components/CreateServerDialog';
-import { Loader2, Plus, ServerIcon } from 'lucide-react';
+import { Loader2, Plus, ServerIcon, LogIn } from 'lucide-react';
 
 export default function ServersPage() {
+  const { data: session, status } = useSession();
   const [servers, setServers] = useState<Server[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,15 +26,34 @@ export default function ServersPage() {
       const data = await getServers();
       setServers(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load servers');
+      const errorMessage = err instanceof Error ? err.message : 'Failed to load servers';
+      // eslint-disable-next-line no-console
+      console.error('Failed to load servers:', err);
+      setError(errorMessage);
+
+      if (errorMessage.includes('401') || errorMessage.includes('Authentication')) {
+        toast.error('Session expired', {
+          description: 'Please sign in again to continue.',
+          action: {
+            label: 'Sign In',
+            onClick: () => signIn(),
+          },
+        });
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadServers();
-  }, []);
+    if (status === 'authenticated') {
+      loadServers();
+    } else if (status === 'loading') {
+      setLoading(true);
+    } else {
+      setLoading(false);
+    }
+  }, [status]);
 
   const handleServerCreated = (server: Server) => {
     setServers((prev) => [server, ...prev]);
@@ -39,6 +61,25 @@ export default function ServersPage() {
     // Navigate to the server's first channel or server page
     router.push(`/channels`);
   };
+
+  // Show unauthenticated state
+  if (status === 'unauthenticated') {
+    return (
+      <div className="min-h-screen bg-background p-8">
+        <div className="max-w-6xl mx-auto flex flex-col items-center justify-center py-20 text-center">
+          <LogIn className="h-16 w-16 text-muted-foreground mb-4" />
+          <h2 className="text-2xl font-semibold mb-2">Sign in required</h2>
+          <p className="text-muted-foreground mb-6 max-w-md">
+            You need to sign in to view and manage your servers.
+          </p>
+          <Button onClick={() => signIn()} size="lg">
+            <LogIn className="mr-2 h-4 w-4" />
+            Sign In
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background p-8">
@@ -49,7 +90,7 @@ export default function ServersPage() {
             <h1 className="text-4xl font-bold text-foreground mb-2">Your Servers</h1>
             <p className="text-muted-foreground">Create or join servers to start collaborating</p>
           </div>
-          <Button onClick={() => setCreateDialogOpen(true)} size="lg">
+          <Button onClick={() => setCreateDialogOpen(true)} size="lg" disabled={!session?.user}>
             <Plus className="mr-2 h-5 w-5" />
             Create Server
           </Button>
@@ -59,9 +100,27 @@ export default function ServersPage() {
         {error && (
           <div className="bg-destructive/10 border border-destructive rounded-lg p-4 mb-6">
             <p className="text-destructive font-medium">{error}</p>
-            <Button variant="outline" size="sm" onClick={loadServers} className="mt-2">
-              Try Again
-            </Button>
+            {error.includes('Authentication') && (
+              <p className="text-sm text-muted-foreground mt-2">
+                Try signing out and signing back in. Check the browser console for more details.
+              </p>
+            )}
+            <div className="flex gap-2 mt-3">
+              <Button variant="outline" size="sm" onClick={loadServers}>
+                Try Again
+              </Button>
+              {error.includes('Authentication') && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    window.location.href = '/api/auth/token';
+                  }}
+                >
+                  Check Token
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
