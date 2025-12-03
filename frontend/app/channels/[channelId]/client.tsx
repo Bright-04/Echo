@@ -12,6 +12,12 @@ type Message = {
   id: string;
   channelId: string;
   authorId?: string;
+  author?: {
+    id: string;
+    name?: string | null;
+    username?: string | null;
+    email?: string | null;
+  };
   content: string;
   createdAt: string;
 };
@@ -134,7 +140,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
               >
                 <div className="flex items-baseline gap-2 mb-1">
                   <span className="text-sm font-semibold text-foreground">
-                    {m.authorId ?? 'Unknown User'}
+                    {m.author?.name || m.author?.username || m.author?.email || 'Unknown User'}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {new Date(m.createdAt).toLocaleString()}

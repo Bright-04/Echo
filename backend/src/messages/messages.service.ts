@@ -14,7 +14,20 @@ export class MessagesService {
   }
 
   async findByChannel(channelId: string) {
-    return this.prisma.message.findMany({ where: { channelId }, orderBy: { createdAt: 'asc' } });
+    return this.prisma.message.findMany({
+      where: { channelId },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+          },
+        },
+      },
+    });
   }
 
   async deleteById(id: string) {

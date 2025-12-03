@@ -109,6 +109,12 @@ export function getAuthOptions(): NextAuthOptions {
     providers,
     secret: NEXTAUTH_SECRET,
     session: { strategy: 'jwt' },
+    pages: {
+      signIn: '/signin',
+      signOut: '/signin',
+      error: '/signin',
+      newUser: '/channels',
+    },
     callbacks: {
       async jwt({ token, user, account }): Promise<JWT> {
         console.log(
