@@ -17,6 +17,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "echo-monorepo": "file:..",
+    "framer-motion": "^12.23.25",
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.548.0",
     "next": "^15.0.0",

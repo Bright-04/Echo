@@ -34,7 +34,10 @@ export function AuthGuard({ children }: AuthGuardProps) {
     }
   }, [status, pathname, router]);
 
-  // Show loading state while checking authentication
+  // Check if current route requires authentication
+  const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
+
+  // Show loading state while checking authentication (only for initial load)
   if (status === 'loading') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -47,7 +50,6 @@ export function AuthGuard({ children }: AuthGuardProps) {
   }
 
   // Don't render protected content for unauthenticated users
-  const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
   if (status === 'unauthenticated' && !isPublicRoute) {
     return null;
   }
