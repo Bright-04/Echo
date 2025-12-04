@@ -11,6 +11,12 @@ export type CreateUserDto = {
   isAdmin?: boolean;
 };
 
+export type UpdateUserDto = {
+  name?: string;
+  avatarUrl?: string;
+  username?: string;
+};
+
 @Injectable()
 export class UsersService {
   constructor(private prisma: PrismaService) {}
@@ -75,6 +81,17 @@ export class UsersService {
 
   async findAll() {
     return this.prisma.user.findMany({ orderBy: { createdAt: 'asc' } });
+  }
+
+  async updateByEmail(email: string, data: UpdateUserDto) {
+    return this.prisma.user.update({
+      where: { email },
+      data: {
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.avatarUrl !== undefined && { avatarUrl: data.avatarUrl }),
+        ...(data.username !== undefined && { username: data.username }),
+      },
+    });
   }
 
   async deleteByEmail(email: string) {

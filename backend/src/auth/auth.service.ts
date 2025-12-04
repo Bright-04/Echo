@@ -5,6 +5,20 @@ import { configuration } from '../config/configuration';
 import { UsersService } from '../users/users.service';
 import { RegisterDto } from './dto/register.dto';
 
+type UserWithoutPassword = Omit<
+  {
+    id: string;
+    email: string;
+    username: string | null;
+    password: string | null;
+    name: string | null;
+    avatarUrl: string | null;
+    isAdmin: boolean;
+    createdAt: Date;
+  },
+  'password'
+>;
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -29,7 +43,7 @@ export class AuthService {
   /**
    * Validate username/email and password, return user if valid
    */
-  async validateUser(username: string, password: string) {
+  async validateUser(username: string, password: string): Promise<UserWithoutPassword | null> {
     const user = await this.usersService.findByEmailOrUsername(username);
     if (!user) {
       return null;
@@ -49,7 +63,7 @@ export class AuthService {
   /**
    * Register a new user with username, email, and password
    */
-  async register(data: RegisterDto) {
+  async register(data: RegisterDto): Promise<UserWithoutPassword> {
     // Check if username or email already exists
     const existingUser = await this.usersService.findByEmailOrUsername(data.username);
     if (existingUser) {

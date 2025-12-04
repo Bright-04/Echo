@@ -98,33 +98,38 @@ export class InvitesService {
   }
 
   async joinServerViaInvite(code: string, userId: string) {
-    // Validate invite
-    const validation = await this.validateInvite(code);
-    if (!validation.valid) {
-      throw new BadRequestException(validation.reason);
-    }
-
-    const invite = await this.prisma.serverInvite.findUnique({
-      where: { code },
-    });
-
-    if (!invite) {
-      throw new NotFoundException('Invite not found');
-    }
-
-    // Check if user is already a member
-    const existingMember = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId, serverId: invite.serverId },
-      },
-    });
-
-    if (existingMember) {
-      throw new BadRequestException('You are already a member of this server');
-    }
-
-    // Join server and increment usage count in a transaction
+    // Move all validation and join logic inside transaction to prevent race conditions
     return this.prisma.$transaction(async (tx) => {
+      const invite = await tx.serverInvite.findUnique({
+        where: { code },
+      });
+
+      if (!invite) {
+        throw new NotFoundException('Invite not found');
+      }
+
+      // Validate invite expiry
+      if (invite.expiresAt && new Date() > invite.expiresAt) {
+        throw new BadRequestException('Invite expired');
+      }
+
+      // Validate usage limit
+      if (invite.maxUses && invite.usesCount >= invite.maxUses) {
+        throw new BadRequestException('Invite usage limit reached');
+      }
+
+      // Check if user is already a member
+      const existingMember = await tx.serverMember.findUnique({
+        where: {
+          userId_serverId: { userId, serverId: invite.serverId },
+        },
+      });
+
+      if (existingMember) {
+        throw new BadRequestException('You are already a member of this server');
+      }
+
+      // Create membership and increment usage count atomically
       const member = await tx.serverMember.create({
         data: {
           userId,

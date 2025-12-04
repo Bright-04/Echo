@@ -30,9 +30,13 @@ describe('JwtAuthGuard (e2e)', () => {
   });
 
   it('/api/protected should return user payload with valid token', async () => {
-    const token = jwt.sign({ user: { email: 'test@example.com' } }, process.env.NEXTAUTH_SECRET!, {
-      expiresIn: '1h',
-    });
+    const token = jwt.sign(
+      { sub: 'test-user-id', email: 'test@example.com', user: { email: 'test@example.com' } },
+      process.env.NEXTAUTH_SECRET!,
+      {
+        expiresIn: '1h',
+      },
+    );
 
     const res = await request(app.getHttpServer())
       .get('/api/protected')

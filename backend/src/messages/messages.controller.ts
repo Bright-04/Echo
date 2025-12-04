@@ -17,8 +17,7 @@ import { CreateMessageDto } from './dto/create-message.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { Patch } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-
-type JwtUser = { sub?: string; email?: string; user?: { id?: string; email?: string } };
+import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 
 @Controller()
 @UseGuards(AuthGuard('jwt'))
@@ -35,15 +34,7 @@ export class MessagesController {
     @Req() req: { user: JwtUser },
   ) {
     // Extract userId from JWT
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new ForbiddenException('User ID not found in token');
-    }
+    const userId = extractUserId(req.user);
 
     // Get channel to find serverId
     const channel = await this.prisma.channel.findUnique({
@@ -72,15 +63,7 @@ export class MessagesController {
   @Get('channels/:channelId/messages')
   async list(@Param('channelId') channelId: string, @Req() req: { user: JwtUser }) {
     // Extract userId from JWT
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new ForbiddenException('User ID not found in token');
-    }
+    const userId = extractUserId(req.user);
 
     // Get channel to find serverId
     const channel = await this.prisma.channel.findUnique({
@@ -160,15 +143,7 @@ export class MessagesController {
     if (!m) throw new NotFoundException('Message not found');
 
     // Extract userId from JWT
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new ForbiddenException('User ID not found in token');
-    }
+    const userId = extractUserId(req.user);
 
     // Only message author can edit their message
     if (m.authorId !== userId) {

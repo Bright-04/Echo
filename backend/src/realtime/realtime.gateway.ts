@@ -122,8 +122,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     }
 
     const room = this.roomFor(channelId);
-    await client.join(room);
-    return { ok: true };
+    try {
+      await client.join(room);
+      return { ok: true };
+    } catch (err) {
+      this.logger.error('Failed to join channel room:', err);
+      return { ok: false, error: 'Failed to join channel' };
+    }
   }
 
   @SubscribeMessage('message:send')
@@ -140,17 +145,43 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'content required' };
     }
 
-    // Resolve authorId from JWT email when possible
-    let authorId: string | undefined;
+    // Extract authorId from JWT sub (user ID)
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const authorId =
+      typeof jwt === 'object'
+        ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
+        : null;
+
+    if (!authorId || typeof authorId !== 'string') {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    // Verify user is member of the server this channel belongs to
     try {
-      const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-      const email = typeof jwt === 'object' ? (jwt?.user?.email ?? null) : null;
-      if (email) {
-        const dbUser = await this.usersService.findByEmail(email);
-        authorId = dbUser?.id;
+      const channel = await this.prisma.channel.findUnique({
+        where: { id: channelId },
+        select: { serverId: true },
+      });
+
+      if (!channel) {
+        return { ok: false, error: 'Channel not found' };
       }
-    } catch {
-      // ignore and proceed with undefined authorId
+
+      const membership = await this.prisma.serverMember.findUnique({
+        where: {
+          userId_serverId: {
+            userId: authorId,
+            serverId: channel.serverId,
+          },
+        },
+      });
+
+      if (!membership) {
+        return { ok: false, error: 'You are not a member of this server' };
+      }
+    } catch (err) {
+      this.logger.error('Error verifying channel membership for message send:', err);
+      return { ok: false, error: 'Failed to verify membership' };
     }
 
     const created = await this.messagesService.create({ channelId, content, authorId });

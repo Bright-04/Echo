@@ -94,5 +94,6 @@ model Message {
   content   String
   createdAt DateTime @default(now())
 
+  @@index([channelId])
   @@map("Message")
 }

@@ -10,11 +10,11 @@ import {
   UseGuards,
   Req,
   ForbiddenException,
+  Patch,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { UsersService, CreateUserDto } from './users.service';
-
-type JwtUser = { sub?: string; email?: string; user?: { id?: string; email?: string } };
+import { UsersService, CreateUserDto, UpdateUserDto } from './users.service';
+import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 
 @Controller('users')
 export class UsersController {
@@ -38,19 +38,32 @@ export class UsersController {
   @Get()
   @UseGuards(AuthGuard('jwt'))
   async getCurrentUser(@Req() req: { user: JwtUser }) {
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new ForbiddenException('User ID not found in token');
-    }
+    const userId = extractUserId(req.user);
 
     const user = await this.usersService.findById(userId);
     if (!user) throw new NotFoundException('User not found');
     return user;
+  }
+
+  // Protected: Update user profile by email
+  @Patch(':email')
+  @UseGuards(AuthGuard('jwt'))
+  async updateByEmail(
+    @Param('email') email: string,
+    @Body() body: UpdateUserDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    const user = await this.usersService.findByEmail(email);
+    if (!user) throw new NotFoundException('User not found');
+
+    // Check if requesting user owns this account
+    const userId = extractUserId(req.user);
+
+    if (userId !== user.id) {
+      throw new ForbiddenException('You can only update your own profile');
+    }
+
+    return this.usersService.updateByEmail(email, body);
   }
 
   // Protected: Users can only delete their own account
@@ -62,11 +75,7 @@ export class UsersController {
     if (!user) throw new NotFoundException('User not found');
 
     // Check if requesting user owns this account
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
+    const userId = extractUserId(req.user);
 
     if (userId !== user.id) {
       throw new ForbiddenException('You can only delete your own account');

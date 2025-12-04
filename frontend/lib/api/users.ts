@@ -33,9 +33,23 @@ export async function createOrUpdateUser(data: { email: string; name?: string })
   // Try to get existing user first
   try {
     const existingUser = await getUserByEmail(data.email);
-    // If user exists, we would need an UPDATE endpoint
-    // For now, return the existing user
-    // TODO: Implement PATCH /users/:email endpoint in backend
+    // If user exists and has updates, use PATCH endpoint
+    if (data.name && data.name !== existingUser.name) {
+      const response = await authFetch(`${BASE_URL}/users/${encodeURIComponent(data.email)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name: data.name }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ message: 'Failed to update user' }));
+        throw new Error(err.message || 'Failed to update user');
+      }
+
+      return response.json();
+    }
     return existingUser;
   } catch (error) {
     // User doesn't exist, create new one

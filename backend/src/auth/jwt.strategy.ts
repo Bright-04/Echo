@@ -9,6 +9,12 @@ import { configuration } from '../config/configuration';
  * Passport JWT strategy that reads the token from Authorization header
  * and verifies it using NEXTAUTH_SECRET. On success, the JWT payload
  * is returned and attached to `req.user` by Passport.
+ *
+ * Expected JWT payload structure:
+ * - sub: User ID (required)
+ * - email: User email (optional, for backward compatibility)
+ * - iat: Issued at timestamp
+ * - exp: Expiration timestamp
  */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
@@ -35,12 +41,22 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       console.error('JwtStrategy: Token payload is empty or invalid');
       throw new UnauthorizedException('Invalid token');
     }
-    console.log('JwtStrategy: Token validated successfully', {
-      sub: typeof payload === 'object' ? payload.sub : 'N/A',
-      email: typeof payload === 'object' ? payload.email : 'N/A',
-      iat: typeof payload === 'object' ? payload.iat : 'N/A',
-      exp: typeof payload === 'object' ? payload.exp : 'N/A',
-    });
+
+    // Validate payload structure
+    if (typeof payload === 'object') {
+      if (!payload.sub) {
+        console.error('JwtStrategy: Token missing required "sub" field');
+        throw new UnauthorizedException('Invalid token: missing user identifier');
+      }
+
+      console.log('JwtStrategy: Token validated successfully', {
+        sub: payload.sub,
+        email: payload.email || 'not provided',
+        iat: payload.iat,
+        exp: payload.exp,
+      });
+    }
+
     return payload;
   }
 }

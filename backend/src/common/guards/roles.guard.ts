@@ -2,6 +2,7 @@ import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { PrismaService } from '../../prisma/prisma.service';
+import { extractUserId, type JwtUser } from '../utils/extract-user';
 
 /**
  * RolesGuard checks for roles metadata and queries ServerMember table
@@ -27,35 +28,17 @@ export class RolesGuard implements CanActivate {
     if (!requiredRoles || requiredRoles.length === 0) return true;
 
     const request = context.switchToHttp().getRequest();
-    type JwtUser =
-      | { sub?: string; email?: string; user?: { id?: string; email?: string } }
-      | undefined;
     const jwtUser = request.user as JwtUser;
 
-    // Allow tests and local sqlite workflows to bypass RBAC checks when running in test mode
-    // or when DATABASE_URL points to a sqlite file. This keeps existing e2e/integration tests working.
-    const dbUrl = process.env.DATABASE_URL ?? '';
-    if (process.env.NODE_ENV === 'test' || dbUrl.startsWith('file:')) return true;
-
-    if (!jwtUser) throw new ForbiddenException('User not authenticated');
-
-    // Extract userId from JWT (NextAuth stores it in sub or user.id)
-    const userId =
-      jwtUser.sub ||
-      (jwtUser.user && typeof jwtUser.user === 'object'
-        ? (jwtUser.user as Record<string, unknown>).id
-        : null);
+    // Extract and validate userId using centralized helper
+    const userId = extractUserId(jwtUser);
 
     console.log('RolesGuard: JWT user payload', {
-      sub: jwtUser.sub,
-      email: jwtUser.email,
-      userObject: jwtUser.user,
+      sub: jwtUser?.sub,
+      email: jwtUser?.email,
+      userObject: jwtUser?.user,
       extractedUserId: userId,
     });
-
-    if (!userId || typeof userId !== 'string') {
-      throw new ForbiddenException('User ID not found in token');
-    }
 
     // Determine serverId from route context
     const serverId = await this.extractServerId(request);
@@ -99,6 +82,7 @@ export class RolesGuard implements CanActivate {
    */
   private async extractServerId(request: {
     params?: Record<string, string>;
+    query?: Record<string, string | string[]>;
     body?: Record<string, unknown>;
     route?: { path?: string };
   }): Promise<string | null> {
@@ -107,9 +91,14 @@ export class RolesGuard implements CanActivate {
       return request.params.id;
     }
 
-    // Explicit serverId param: /channels?serverId=xxx
+    // Explicit serverId in route params
     if (request.params?.serverId) {
       return request.params.serverId;
+    }
+
+    // Query parameter: /channels?serverId=xxx
+    if (request.query?.serverId && typeof request.query.serverId === 'string') {
+      return request.query.serverId;
     }
 
     // Channel creation: POST /channels with serverId in body

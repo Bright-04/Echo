@@ -14,8 +14,7 @@ import { InvitesService } from './invites.service';
 import { CreateInviteDto } from './dto/create-invite.dto';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
-
-type JwtUser = { sub?: string; email?: string; user?: { id?: string; email?: string } };
+import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 
 @Controller('invites')
 @UseGuards(AuthGuard('jwt'))
@@ -30,15 +29,7 @@ export class InvitesController {
     @Body() dto: CreateInviteDto,
     @Req() req: { user: JwtUser },
   ) {
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new Error('User ID not found in token');
-    }
+    const userId = extractUserId(req.user);
 
     return this.invitesService.createInvite(serverId, userId, dto);
   }
@@ -57,15 +48,7 @@ export class InvitesController {
 
   @Post(':code/join')
   async joinServer(@Param('code') code: string, @Req() req: { user: JwtUser }) {
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new Error('User ID not found in token');
-    }
+    const userId = extractUserId(req.user);
 
     return this.invitesService.joinServerViaInvite(code, userId);
   }
@@ -73,15 +56,7 @@ export class InvitesController {
   @Delete(':code')
   @HttpCode(204)
   async deleteInvite(@Param('code') code: string, @Req() req: { user: JwtUser }) {
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new Error('User ID not found in token');
-    }
+    const userId = extractUserId(req.user);
 
     await this.invitesService.deleteInvite(code, userId);
   }

@@ -73,10 +73,12 @@ export async function authFetch(
     const headers = new Headers(init.headers ?? undefined);
     if (token) {
       headers.set('Authorization', `Bearer ${token}`);
-      // eslint-disable-next-line no-console
-      console.log(
-        `authFetch: Making request to ${input} with token (${token.substring(0, 20)}...)`,
-      );
+      if (process.env.NODE_ENV === 'development') {
+        // eslint-disable-next-line no-console
+        console.log(
+          `authFetch: Making request to ${input} with token (${token.substring(0, 20)}...)`,
+        );
+      }
     } else {
       // eslint-disable-next-line no-console
       console.warn(`authFetch: No token available, request to ${input} will be unauthenticated`);
