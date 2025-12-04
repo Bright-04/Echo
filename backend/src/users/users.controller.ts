@@ -26,6 +26,13 @@ export class UsersController {
     return this.usersService.create(body);
   }
 
+  // Public endpoint for checking username availability
+  @Get('check-username/:username')
+  async checkUsernameAvailability(@Param('username') username: string) {
+    const user = await this.usersService.findByUsername(username);
+    return { available: !user, username };
+  }
+
   // Public endpoint for checking if user exists (used during auth flow)
   @Get(':email')
   async findByEmail(@Param('email') email: string) {

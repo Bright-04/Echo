@@ -45,6 +45,12 @@ export function CreateServerDialog({
       const server = await createServer(name.trim());
       onServerCreated(server);
       setName('');
+      onOpenChange(false);
+
+      // Trigger sidebar refresh
+      if (typeof window !== 'undefined' && window.__refreshSidebar) {
+        window.__refreshSidebar();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create server');
     } finally {

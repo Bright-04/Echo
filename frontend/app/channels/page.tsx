@@ -15,6 +15,7 @@ type Channel = { id: string; name: string; serverId?: string };
 declare global {
   interface Window {
     __refreshChannelsList?: () => void;
+    __refreshSidebar?: () => Promise<void>;
   }
 }
 

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { AlertCircle, Hash, Send } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { useSocket } from '../../hooks/useSocket';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
@@ -22,7 +23,15 @@ type Message = {
   createdAt: string;
 };
 
+type Channel = {
+  id: string;
+  name: string;
+  serverId: string;
+};
+
 export default function ClientChannel({ channelId }: { channelId: string }) {
+  const { data: session } = useSession();
+  const [channel, setChannel] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,30 +41,47 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     setMessages((prev) => [...prev, msg]);
   });
 
-  const loadMessages = useCallback(async () => {
+  const loadChannelData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
       const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
-      const res = await authFetch(`${backend}/channels/${channelId}/messages`);
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ message: 'Failed to fetch messages' }));
+
+      // Load channel info and messages in parallel
+      const [channelRes, messagesRes] = await Promise.all([
+        authFetch(`${backend}/channels/${channelId}`),
+        authFetch(`${backend}/channels/${channelId}/messages`),
+      ]);
+
+      if (!channelRes.ok) {
+        const errorData = await channelRes.json().catch(() => ({ message: 'Channel not found' }));
+        throw new Error(errorData.message || 'Channel not found');
+      }
+
+      if (!messagesRes.ok) {
+        const errorData = await messagesRes
+          .json()
+          .catch(() => ({ message: 'Failed to fetch messages' }));
         throw new Error(errorData.message || 'Failed to fetch messages');
       }
-      const data = await res.json();
-      setMessages(data);
+
+      const channelData = await channelRes.json();
+      const messagesData = await messagesRes.json();
+
+      setChannel(channelData);
+      setMessages(messagesData);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'An unexpected error occurred');
       // eslint-disable-next-line no-console
-      console.error('Failed to load messages', e);
+      console.error('Failed to load channel data', e);
     } finally {
       setLoading(false);
     }
   }, [channelId]);
 
   useEffect(() => {
-    loadMessages();
-  }, [loadMessages]);
+    loadChannelData();
+  }, [loadChannelData]);
 
   useEffect(() => {
     if (joinChannel) joinChannel(channelId);
@@ -85,7 +111,9 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       <div className="border-b p-4 bg-background">
         <div className="flex items-center gap-2 mb-2">
           <Hash className="h-5 w-5 text-muted-foreground" />
-          <h2 className="text-lg font-semibold">Channel {channelId}</h2>
+          <h2 className="text-lg font-semibold">
+            {loading ? 'Loading...' : channel?.name || `Channel ${channelId}`}
+          </h2>
         </div>
         <div className="flex items-center gap-2 text-sm">
           <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
@@ -121,7 +149,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
         )}
 
         {error && !loading && (
-          <ErrorAlert title="Failed to load messages" message={error} onRetry={loadMessages} />
+          <ErrorAlert title="Failed to load channel" message={error} onRetry={loadChannelData} />
         )}
 
         {!loading && !error && messages.length === 0 && (
@@ -140,7 +168,13 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
               >
                 <div className="flex items-baseline gap-2 mb-1">
                   <span className="text-sm font-semibold text-foreground">
-                    {m.author?.name || m.author?.username || m.author?.email || 'Unknown User'}
+                    {m.author?.name ||
+                      m.author?.username ||
+                      m.author?.email ||
+                      (m.authorId === session?.user?.id
+                        ? session.user.name || session.user.email
+                        : null) ||
+                      'Unknown User'}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {new Date(m.createdAt).toLocaleString()}

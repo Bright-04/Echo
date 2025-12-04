@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
@@ -23,72 +23,78 @@ export default function Sidebar() {
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
   const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
-  useEffect(() => {
-    let mounted = true;
+  const loadServersAndChannels = useCallback(async () => {
+    // Only load servers if user is authenticated
+    if (!session?.user) {
+      setServers([]);
+      setChannelsByServer({});
+      return;
+    }
 
-    async function load() {
-      // Only load servers if user is authenticated
-      if (!session?.user) {
-        setServers([]);
-        setChannelsByServer({});
-        return;
-      }
-
-      try {
-        const sres = await authFetch(`${backend}/servers`);
-        if (!sres.ok) {
-          if (sres.status === 401) {
-            toast.error('Session expired', {
-              description: 'Please sign out and sign back in to continue.',
-              action: {
-                label: 'Sign Out',
-                onClick: () => signOut(),
-              },
-            });
-          }
-          return;
-        }
-        const sv: Server[] = await sres.json();
-        if (!mounted) return;
-        setServers(sv);
-
-        // Load channels for each server (small scale - OK for MVP)
-        const map: Record<string, Channel[]> = {};
-        await Promise.all(
-          sv.map(async (server) => {
-            try {
-              const cres = await authFetch(
-                `${backend}/channels?serverId=${encodeURIComponent(server.id)}`,
-              );
-              if (!cres.ok) return;
-              const ch: Channel[] = await cres.json();
-              map[server.id] = ch;
-            } catch (e) {
-              // ignore
-            }
-          }),
-        );
-        if (mounted) setChannelsByServer(map);
-      } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error('Sidebar load error', e);
-        if (e instanceof Error && e.message.includes('401')) {
-          toast.error('Authentication failed', {
-            description: 'Your session may have expired. Please sign in again.',
+    try {
+      const sres = await authFetch(`${backend}/servers`);
+      if (!sres.ok) {
+        if (sres.status === 401) {
+          toast.error('Session expired', {
+            description: 'Please sign out and sign back in to continue.',
             action: {
-              label: 'Sign In',
-              onClick: () => signIn(),
+              label: 'Sign Out',
+              onClick: () => signOut(),
             },
           });
         }
+        return;
+      }
+      const sv: Server[] = await sres.json();
+      setServers(sv);
+
+      // Load channels for each server (small scale - OK for MVP)
+      const map: Record<string, Channel[]> = {};
+      await Promise.all(
+        sv.map(async (server) => {
+          try {
+            const cres = await authFetch(
+              `${backend}/channels?serverId=${encodeURIComponent(server.id)}`,
+            );
+            if (!cres.ok) return;
+            const ch: Channel[] = await cres.json();
+            map[server.id] = ch;
+          } catch (e) {
+            // ignore
+          }
+        }),
+      );
+      setChannelsByServer(map);
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('Sidebar load error', e);
+      if (e instanceof Error && e.message.includes('401')) {
+        toast.error('Authentication failed', {
+          description: 'Your session may have expired. Please sign in again.',
+          action: {
+            label: 'Sign In',
+            onClick: () => signIn(),
+          },
+        });
       }
     }
-
-    load();
-    return () => {
-      mounted = false;
-    };
   }, [backend, session]);
+
+  useEffect(() => {
+    loadServersAndChannels();
+  }, [loadServersAndChannels]);
+
+  // Expose refresh function globally for dialogs
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.__refreshSidebar = loadServersAndChannels;
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        delete window.__refreshSidebar;
+      }
+    };
+  }, [loadServersAndChannels]);
 
   const handleChannelCreated = (channel: Channel) => {
     setChannelsByServer((prev) => ({
