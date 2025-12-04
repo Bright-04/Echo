@@ -6,7 +6,19 @@ export class MessagesService {
   constructor(private prisma: PrismaService) {}
 
   async create(data: CreateMessageDto) {
-    return this.prisma.message.create({ data });
+    return this.prisma.message.create({
+      data,
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+          },
+        },
+      },
+    });
   }
 
   async findById(id: string) {

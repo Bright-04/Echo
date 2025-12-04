@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AlertCircle, Hash, Send } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useSocket } from '../../hooks/useSocket';
@@ -37,9 +37,14 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
   const { joinChannel, sendMessage, isConnected } = useSocket((msg) => {
     setMessages((prev) => [...prev, msg]);
   });
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   const loadChannelData = useCallback(async () => {
     try {
@@ -86,6 +91,10 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   useEffect(() => {
     if (joinChannel) joinChannel(channelId);
   }, [joinChannel, channelId]);
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -183,6 +192,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
                 <p className="text-sm text-foreground">{m.content}</p>
               </li>
             ))}
+            <div ref={messagesEndRef} />
           </ul>
         )}
       </div>
