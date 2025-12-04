@@ -49,6 +49,11 @@ export function CreateChannelDialog({
       setType('text');
       onChannelCreated?.(channel);
       onOpenChange(false);
+
+      // Trigger refresh on /channels page if it's open
+      if (typeof window !== 'undefined' && window.__refreshChannelsList) {
+        window.__refreshChannelsList();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create channel');
     } finally {

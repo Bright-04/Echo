@@ -28,7 +28,7 @@ export default function SignInPage() {
       if (res?.error) {
         setError('Invalid username or password');
       } else if (res?.ok) {
-        router.push('/channels');
+        router.push('/servers');
         router.refresh();
       }
     } catch (err) {

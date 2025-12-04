@@ -1,23 +1,37 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
-import { Hash } from 'lucide-react';
+import { Hash, RefreshCw } from 'lucide-react';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ChannelListSkeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/Button';
 import { authFetch } from '@/lib/apiClient';
 
 type Channel = { id: string; name: string; serverId?: string };
 
+// Extend Window interface for global refresh function
+declare global {
+  interface Window {
+    __refreshChannelsList?: () => void;
+  }
+}
+
 export default function ChannelsPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadChannelsRef = useRef<(() => Promise<void>) | null>(null);
 
-  const loadChannels = useCallback(async () => {
+  const loadChannels = useCallback(async (showRefreshing = false) => {
     try {
-      setLoading(true);
+      if (showRefreshing) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
       setError(null);
       const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
       const res = await authFetch(`${backend}/channels`);
@@ -33,7 +47,27 @@ export default function ChannelsPage() {
       console.error('Failed to load channels', e);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
+  }, []);
+
+  // Store loadChannels in ref for global access
+  useEffect(() => {
+    loadChannelsRef.current = () => loadChannels(true);
+  }, [loadChannels]);
+
+  // Expose refresh function globally for CreateChannelDialog
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.__refreshChannelsList = () => {
+        loadChannelsRef.current?.();
+      };
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        delete window.__refreshChannelsList;
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -42,7 +76,18 @@ export default function ChannelsPage() {
 
   return (
     <main className="p-6 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">Channels</h1>
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold">Channels</h1>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => loadChannels(true)}
+          disabled={loading || refreshing}
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+          Refresh
+        </Button>
+      </div>
       {loading && <ChannelListSkeleton />}{' '}
       {error && !loading && (
         <ErrorAlert title="Failed to load channels" message={error} onRetry={loadChannels} />

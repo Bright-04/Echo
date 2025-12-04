@@ -76,7 +76,7 @@ export default function SignUpPage() {
         router.push('/signin?registered=true');
       } else if (signInResult?.ok) {
         // Both registration and sign in succeeded
-        router.push('/channels');
+        router.push('/servers');
         router.refresh();
       }
     } catch (err: unknown) {
