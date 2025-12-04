@@ -129,9 +129,9 @@ export default function Sidebar() {
     : null;
 
   return (
-    <aside className="w-64 min-h-screen border-r flex flex-col bg-background">
+    <aside className="w-64 h-screen border-r flex flex-col bg-background sticky top-0 overflow-hidden">
       {/* Brand / Home Link */}
-      <div className="px-4 py-3 border-b">
+      <div className="px-4 py-3 border-b flex-shrink-0">
         <Link href="/" aria-label="Go to Echo homepage" className="inline-flex items-center gap-2">
           <span className="text-2xl font-black tracking-widest select-none bg-clip-text text-transparent bg-gradient-to-r from-primary to-indigo-500">
             ECHO
@@ -139,7 +139,7 @@ export default function Sidebar() {
         </Link>
       </div>
       {/* User Profile Section */}
-      <div className="p-4 border-b">
+      <div className="p-4 border-b flex-shrink-0">
         {session?.user ? (
           <div className="flex items-center gap-3 mb-3">
             <div className="relative w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">

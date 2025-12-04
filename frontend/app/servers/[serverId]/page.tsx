@@ -22,6 +22,7 @@ export default function ServerDetailPage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
   const loadServerData = async () => {
+    const startTime = Date.now();
     try {
       setLoading(true);
       setError(null);
@@ -29,6 +30,13 @@ export default function ServerDetailPage() {
         getServerById(serverId),
         getChannelsByServer(serverId),
       ]);
+
+      // Ensure minimum loading time of 800ms for better UX
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 800) {
+        await new Promise((resolve) => setTimeout(resolve, 800 - elapsed));
+      }
+
       setServer(serverData);
       setChannels(channelsData);
     } catch (err) {

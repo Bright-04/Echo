@@ -26,6 +26,7 @@ export default function ChannelsPage() {
   const loadChannelsRef = useRef<(() => Promise<void>) | null>(null);
 
   const loadChannels = useCallback(async (showRefreshing = false) => {
+    const startTime = Date.now();
     try {
       if (showRefreshing) {
         setRefreshing(true);
@@ -40,6 +41,13 @@ export default function ChannelsPage() {
         throw new Error(errorData.message || 'Failed to fetch channels');
       }
       const data = await res.json();
+
+      // Ensure minimum loading time of 800ms for better UX
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 800) {
+        await new Promise((resolve) => setTimeout(resolve, 800 - elapsed));
+      }
+
       setChannels(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'An unexpected error occurred');

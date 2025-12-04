@@ -20,10 +20,18 @@ export default function ServersPage() {
   const router = useRouter();
 
   const loadServers = async () => {
+    const startTime = Date.now();
     try {
       setLoading(true);
       setError(null);
       const data = await getServers();
+
+      // Ensure minimum loading time of 800ms for better UX
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 800) {
+        await new Promise((resolve) => setTimeout(resolve, 800 - elapsed));
+      }
+
       setServers(data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load servers';
