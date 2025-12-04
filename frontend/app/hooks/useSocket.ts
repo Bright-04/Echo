@@ -11,6 +11,12 @@ type Message = {
   id: string;
   channelId: string;
   authorId?: string;
+  author?: {
+    id: string;
+    name?: string | null;
+    username?: string | null;
+    email?: string | null;
+  };
   content: string;
   createdAt: string;
 };

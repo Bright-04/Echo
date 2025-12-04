@@ -76,8 +76,8 @@ export default function SignUpPage() {
 
   // Username availability check
   const checkUsernameAvailability = useCallback(
-    debounce(async (username: string) => {
-      if (!username || username.length < 3) {
+    debounce(async (username: unknown) => {
+      if (typeof username !== 'string' || !username || username.length < 3) {
         setUsernameAvailable(null);
         return;
       }

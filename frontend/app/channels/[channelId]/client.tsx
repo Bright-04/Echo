@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AlertCircle, Hash, Send } from 'lucide-react';
-import { useSession } from 'next-auth/react';
 import { useSocket } from '../../hooks/useSocket';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
@@ -30,7 +29,6 @@ type Channel = {
 };
 
 export default function ClientChannel({ channelId }: { channelId: string }) {
-  const { data: session } = useSession();
   const [channel, setChannel] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -177,13 +175,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
               >
                 <div className="flex items-baseline gap-2 mb-1">
                   <span className="text-sm font-semibold text-foreground">
-                    {m.author?.name ||
-                      m.author?.username ||
-                      m.author?.email ||
-                      (m.authorId === session?.user?.id
-                        ? session.user.name || session.user.email
-                        : null) ||
-                      'Unknown User'}
+                    {m.author?.name || m.author?.username || m.author?.email || 'Unknown User'}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {new Date(m.createdAt).toLocaleString()}
