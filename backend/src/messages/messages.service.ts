@@ -38,6 +38,16 @@ export class MessagesService {
             email: true,
           },
         },
+        attachments: {
+          select: {
+            id: true,
+            filename: true,
+            url: true,
+            mimeType: true,
+            size: true,
+            createdAt: true,
+          },
+        },
       },
     });
   }

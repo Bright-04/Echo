@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { User as UserIcon, Mail, Edit2, Save, X, Loader2 } from 'lucide-react';
+import { Mail, Edit2, Save, X, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +13,7 @@ import { ErrorAlert } from '@/components/ui/error-alert';
 import { getCurrentUser, createOrUpdateUser } from '@/lib/api/users';
 import type { User } from '@/lib/types';
 import { toast } from 'sonner';
+import { AvatarUpload } from '@/components/AvatarUpload';
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -85,20 +86,6 @@ export default function ProfilePage() {
     setIsEditing(false);
   };
 
-  const getInitials = (name?: string, email?: string) => {
-    if (name) {
-      const parts = name.split(' ');
-      if (parts.length >= 2) {
-        return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-      }
-      return name.substring(0, 2).toUpperCase();
-    }
-    if (email) {
-      return email.substring(0, 2).toUpperCase();
-    }
-    return 'U';
-  };
-
   if (status === 'loading' || loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -132,30 +119,13 @@ export default function ProfilePage() {
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Avatar */}
-            <div className="flex items-center gap-6">
-              <div className="relative">
-                <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center">
-                  {user.avatarUrl ? (
-                    <img
-                      src={user.avatarUrl}
-                      alt="Avatar"
-                      className="w-24 h-24 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-3xl font-semibold text-primary">
-                      {getInitials(user.name, user.email)}
-                    </span>
-                  )}
-                </div>
-                <div className="absolute bottom-0 right-0 w-8 h-8 bg-muted rounded-full flex items-center justify-center border-2 border-background">
-                  <UserIcon className="h-4 w-4 text-muted-foreground" />
-                </div>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground mb-1">Avatar</p>
-                <p className="text-sm text-muted-foreground">Avatar upload coming soon</p>
-              </div>
-            </div>
+            <AvatarUpload
+              userId={user.id}
+              currentAvatarUrl={user.avatarUrl}
+              onUploadSuccess={(newAvatarUrl) => {
+                setUser((prev) => (prev ? { ...prev, avatarUrl: newAvatarUrl } : null));
+              }}
+            />
 
             {/* Email (read-only) */}
             <div className="space-y-2">

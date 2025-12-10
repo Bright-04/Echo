@@ -1,12 +1,15 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { AlertCircle, Hash, Send } from 'lucide-react';
+import { AlertCircle, Hash, Send, Paperclip, Loader2 } from 'lucide-react';
 import { useSocket } from '../../hooks/useSocket';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/Button';
 import { authFetch } from '@/lib/apiClient';
+import { AttachmentInput, type AttachmentPreview } from '@/components/AttachmentInput';
+import { AttachmentDisplay, type Attachment } from '@/components/AttachmentDisplay';
+import { toast } from 'sonner';
 
 type Message = {
   id: string;
@@ -20,6 +23,7 @@ type Message = {
   };
   content: string;
   createdAt: string;
+  attachments?: Attachment[];
 };
 
 type Channel = {
@@ -35,6 +39,8 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<AttachmentPreview[]>([]);
+  const [uploading, setUploading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { joinChannel, sendMessage, isConnected } = useSocket((msg) => {
     setMessages((prev) => [...prev, msg]);
@@ -91,24 +97,80 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   }, [joinChannel, channelId]);
 
   useEffect(() => {
-    scrollToBottom();
+    // Use setTimeout to ensure DOM has updated
+    setTimeout(() => scrollToBottom(), 50);
   }, [messages]);
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!content.trim()) return;
+    if (!content.trim() && attachments.length === 0) return;
     if (!isConnected) {
       setSendError('Not connected to chat server. Please sign in.');
       return;
     }
     try {
       setSendError(null);
-      sendMessage(channelId, content.trim());
+      setUploading(true);
+
+      const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+
+      // If we have attachments, create message via REST API to get the message ID
+      if (attachments.length > 0) {
+        // Create message via REST API
+        const messageContent = content.trim() || '📎'; // Use paperclip if no text
+        const msgResponse = await authFetch(`${backend}/channels/${channelId}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: messageContent }),
+        });
+
+        if (!msgResponse.ok) throw new Error('Failed to create message');
+        const msgData = await msgResponse.json();
+        const messageId = msgData.id;
+
+        // Upload each attachment
+        for (const attachment of attachments) {
+          const formData = new FormData();
+          formData.append('file', attachment.file);
+
+          const uploadResponse = await authFetch(`${backend}/messages/${messageId}/attachments`, {
+            method: 'POST',
+            body: formData,
+          });
+
+          if (!uploadResponse.ok) {
+            const errorData = await uploadResponse.json().catch(() => ({
+              message: 'Failed to upload attachment',
+            }));
+            throw new Error(errorData.message);
+          }
+        }
+
+        toast.success(`Uploaded ${attachments.length} attachment(s)`);
+
+        // Fetch the updated message with attachments
+        const updatedMsgResponse = await authFetch(
+          `${backend}/channels/${channelId}/messages?t=${Date.now()}`,
+        );
+        if (updatedMsgResponse.ok) {
+          const updatedMessages = await updatedMsgResponse.json();
+          console.log('Updated messages with attachments:', updatedMessages);
+          setMessages(updatedMessages);
+        }
+      } else if (content.trim()) {
+        // No attachments, send via WebSocket
+        sendMessage(channelId, content.trim());
+      }
+
       setContent('');
+      setAttachments([]);
     } catch (err) {
       setSendError(err instanceof Error ? err.message : 'Failed to send message');
+      toast.error(err instanceof Error ? err.message : 'Failed to send message');
       // eslint-disable-next-line no-console
       console.error('Failed to send message', err);
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -182,6 +244,9 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
                   </span>
                 </div>
                 <p className="text-sm text-foreground">{m.content}</p>
+                {m.attachments && m.attachments.length > 0 && (
+                  <AttachmentDisplay attachments={m.attachments} />
+                )}
               </li>
             ))}
             <div ref={messagesEndRef} />
@@ -196,16 +261,42 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
             <p className="text-xs text-destructive">{sendError}</p>
           </div>
         )}
-        <form onSubmit={handleSend} className="flex gap-2">
+
+        {/* Attachment Preview */}
+        <AttachmentInput
+          attachments={attachments}
+          onAttachmentsChange={setAttachments}
+          disabled={!isConnected || uploading}
+        />
+
+        <form onSubmit={handleSend} className="flex gap-2 mt-2">
+          <label htmlFor="attachment-input">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={!isConnected || uploading}
+              onClick={() => document.getElementById('attachment-input')?.click()}
+            >
+              <Paperclip className="h-4 w-4" />
+            </Button>
+          </label>
           <input
             className="flex-1 px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={isConnected ? 'Write a message...' : 'Sign in to send messages'}
-            disabled={!isConnected}
+            disabled={!isConnected || uploading}
           />
-          <Button type="submit" disabled={!isConnected || !content.trim()}>
-            <Send className="h-4 w-4" />
+          <Button
+            type="submit"
+            disabled={!isConnected || uploading || (!content.trim() && attachments.length === 0)}
+          >
+            {uploading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Send className="h-4 w-4" />
+            )}
           </Button>
         </form>
       </div>

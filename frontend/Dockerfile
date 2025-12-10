@@ -3,12 +3,8 @@ FROM node:20-alpine
 WORKDIR /app
 ENV CI=true
 COPY package*.json ./
-# Use npm ci when package-lock.json exists for deterministic installs; otherwise fallback to npm install.
-RUN sh -c 'if [ -f package-lock.json ]; then \
-    npm ci --silent --no-audit --prefer-offline --unsafe-perm; \
-  else \
-    npm install --silent --no-audit --prefer-offline --unsafe-perm; \
-  fi'
+# Install dependencies
+RUN npm install --no-audit --unsafe-perm
 COPY . .
 EXPOSE 3000
 CMD ["npm", "run", "dev"]

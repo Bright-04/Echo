@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <Providers>
           <AuthGuard>
             <LayoutContent>{children}</LayoutContent>
@@ -37,9 +37,9 @@ function LayoutContent({ children }: { children: React.ReactNode }) {
     <>
       <NavigationLoader />
       <ConnectionBanner />
-      <div className="min-h-screen flex bg-slate-50">
+      <div className="min-h-screen flex bg-slate-50" suppressHydrationWarning>
         <Sidebar />
-        <div className="flex-1">
+        <div className="flex-1" suppressHydrationWarning>
           <PageTransition>{children}</PageTransition>
         </div>
       </div>

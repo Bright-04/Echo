@@ -6,6 +6,9 @@ import { ConfigType } from '@nestjs/config';
 import { configuration } from './config/configuration';
 import { ValidationPipe } from '@nestjs/common';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { join } from 'path';
+import { existsSync, mkdirSync } from 'fs';
+import * as express from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -14,6 +17,14 @@ async function bootstrap() {
   // Enable logging interceptor for debugging
   app.useGlobalInterceptors(new LoggingInterceptor());
   app.use(json());
+
+  // Serve static files from uploads directory
+  const uploadsDir = join(process.cwd(), 'uploads');
+  if (!existsSync(uploadsDir)) {
+    mkdirSync(uploadsDir, { recursive: true });
+  }
+  app.use('/uploads', express.static(uploadsDir));
+
   // Enable CORS for frontend during development. Honor NEXT_PUBLIC_BACKEND_URL if provided.
   const frontendOrigin =
     process.env.NEXT_PUBLIC_FRONTEND_URL || process.env.FRONTEND_URL || 'http://localhost:3000';

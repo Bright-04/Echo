@@ -1,8 +1,10 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { extname } from 'path';
+import { extname, join } from 'path';
 import { v4 as uuidv4 } from 'uuid';
+import { promises as fs } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 
 export interface FileUploadResult {
   url: string;
@@ -98,11 +100,28 @@ export class StorageService {
     const filePath = `${folder}/${filename}`;
 
     if (this.useLocalStorage) {
-      // In local mode, return a mock URL
-      const mockUrl = `http://localhost:4000/uploads/${filePath}`;
-      this.logger.log(`Local storage mode: file would be saved as ${filePath}`);
+      // In local mode, save file to disk
+      const uploadsDir = join(process.cwd(), 'uploads', folder);
+
+      // Ensure directory exists
+      if (!existsSync(uploadsDir)) {
+        mkdirSync(uploadsDir, { recursive: true });
+      }
+
+      const fullPath = join(uploadsDir, filename);
+
+      try {
+        await fs.writeFile(fullPath, file.buffer);
+        this.logger.log(`File saved to ${fullPath}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        this.logger.error(`Failed to save file: ${message}`, error);
+        throw new BadRequestException('Failed to save file');
+      }
+
+      const fileUrl = `http://localhost:4000/uploads/${filePath}`;
       return {
-        url: mockUrl,
+        url: fileUrl,
         filename,
         mimeType: file.mimetype,
         size: file.size,
@@ -180,7 +199,16 @@ export class StorageService {
    */
   async deleteFile(filePath: string): Promise<void> {
     if (this.useLocalStorage) {
-      this.logger.log(`Local storage mode: file ${filePath} would be deleted`);
+      const fullPath = join(process.cwd(), 'uploads', filePath);
+      try {
+        if (existsSync(fullPath)) {
+          await fs.unlink(fullPath);
+          this.logger.log(`File deleted: ${fullPath}`);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        this.logger.error(`Failed to delete file: ${message}`, error);
+      }
       return;
     }
 
