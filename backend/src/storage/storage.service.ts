@@ -119,7 +119,9 @@ export class StorageService {
         throw new BadRequestException('Failed to save file');
       }
 
-      const fileUrl = `http://localhost:4000/uploads/${filePath}`;
+      // Use configured backend URL or fallback to localhost for local dev
+      const backendUrl = this.configService.get<string>('BACKEND_URL') || 'http://localhost:4000';
+      const fileUrl = `${backendUrl}/uploads/${filePath}`;
       return {
         url: fileUrl,
         filename,
@@ -166,8 +168,9 @@ export class StorageService {
   ): Promise<{ uploadUrl: string; filePath: string }> {
     if (this.useLocalStorage) {
       const filePath = `${folder}/${filename}`;
+      const backendUrl = this.configService.get<string>('BACKEND_URL') || 'http://localhost:4000';
       return {
-        uploadUrl: `http://localhost:4000/api/upload/presigned/${filePath}`,
+        uploadUrl: `${backendUrl}/api/upload/presigned/${filePath}`,
         filePath,
       };
     }
