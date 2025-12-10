@@ -86,14 +86,29 @@ model Channel {
 }
 
 model Message {
-  id        String   @id @default(cuid())
-  channelId String
-  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  authorId  String?
-  author    User?    @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
-  content   String
-  createdAt DateTime @default(now())
+  id          String       @id @default(cuid())
+  channelId   String
+  channel     Channel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  authorId    String?
+  author      User?        @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  content     String
+  createdAt   DateTime     @default(now())
+  attachments Attachment[]
 
   @@index([channelId])
   @@map("Message")
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  filename  String
+  url       String
+  mimeType  String
+  size      Int
+  createdAt DateTime @default(now())
+
+  @@index([messageId])
+  @@map("attachments")
 }

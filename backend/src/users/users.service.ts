@@ -94,6 +94,17 @@ export class UsersService {
     });
   }
 
+  async updateById(id: string, data: UpdateUserDto) {
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.avatarUrl !== undefined && { avatarUrl: data.avatarUrl }),
+        ...(data.username !== undefined && { username: data.username }),
+      },
+    });
+  }
+
   async deleteByEmail(email: string) {
     return this.prisma.user.delete({ where: { email } });
   }
