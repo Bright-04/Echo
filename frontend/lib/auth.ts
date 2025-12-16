@@ -201,6 +201,12 @@ export function getAuthOptions(): NextAuthOptions {
           username?: string;
           isAdmin?: boolean;
         };
+
+        // CRITICAL: Set user ID from token.sub
+        if (token.sub) {
+          (session.user as { id?: string }).id = token.sub;
+        }
+
         if (t.user) {
           session.user = { ...(session.user ?? {}), ...t.user } as Session['user'];
           (session.user as { username?: string; isAdmin?: boolean }).username = t.username;

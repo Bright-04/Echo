@@ -2,13 +2,15 @@
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AlertCircle, Hash, Send, Paperclip, Loader2 } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { useSocket } from '../../hooks/useSocket';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/Button';
 import { authFetch } from '@/lib/apiClient';
 import { AttachmentInput, type AttachmentPreview } from '@/components/AttachmentInput';
-import { AttachmentDisplay, type Attachment } from '@/components/AttachmentDisplay';
+import { MessageItem } from '@/components/MessageItem';
+import { type Attachment } from '@/components/AttachmentDisplay';
 import { toast } from 'sonner';
 
 type Message = {
@@ -20,8 +22,11 @@ type Message = {
     name?: string | null;
     username?: string | null;
     email?: string | null;
+    avatarUrl?: string | null;
   };
   content: string;
+  isDeleted?: boolean;
+  editedAt?: string | null;
   createdAt: string;
   attachments?: Attachment[];
 };
@@ -33,6 +38,7 @@ type Channel = {
 };
 
 export default function ClientChannel({ channelId }: { channelId: string }) {
+  const { data: session } = useSession();
   const [channel, setChannel] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,13 +48,48 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [attachments, setAttachments] = useState<AttachmentPreview[]>([]);
   const [uploading, setUploading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { joinChannel, sendMessage, isConnected } = useSocket((msg) => {
-    setMessages((prev) => [...prev, msg]);
-  });
+
+  // Debug: Log session structure
+  useEffect(() => {
+    console.log('Session data:', session);
+    console.log('Session user:', session?.user);
+  }, [session]);
+
+  const currentUserId = session?.user?.id as string | undefined;
+  const isAdmin = false; // TODO: Get from server member role
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  const handleMessageEdited = useCallback(
+    (event: { id: string; content: string; editedAt: string }) => {
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === event.id ? { ...msg, content: event.content, editedAt: event.editedAt } : msg,
+        ),
+      );
+    },
+    [],
+  );
+
+  const handleMessageDeleted = useCallback((event: { id: string }) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === event.id
+          ? { ...msg, isDeleted: true, content: 'This message was deleted' }
+          : msg,
+      ),
+    );
+  }, []);
+
+  const { joinChannel, sendMessage, isConnected } = useSocket(
+    (msg) => {
+      setMessages((prev) => [...prev, msg]);
+    },
+    handleMessageEdited,
+    handleMessageDeleted,
+  );
 
   const loadChannelData = useCallback(async () => {
     try {
@@ -174,6 +215,26 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     }
   };
 
+  const handleEditMessage = (messageId: string, newContent: string) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === messageId
+          ? { ...msg, content: newContent, editedAt: new Date().toISOString() }
+          : msg,
+      ),
+    );
+  };
+
+  const handleDeleteMessage = (messageId: string) => {
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === messageId
+          ? { ...msg, isDeleted: true, content: 'This message was deleted' }
+          : msg,
+      ),
+    );
+  };
+
   return (
     <main className="flex flex-col h-screen max-h-screen">
       {/* Header */}
@@ -231,23 +292,14 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
         {!loading && !error && messages.length > 0 && (
           <ul className="space-y-3">
             {messages.map((m) => (
-              <li
+              <MessageItem
                 key={m.id}
-                className="p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors"
-              >
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="text-sm font-semibold text-foreground">
-                    {m.author?.name || m.author?.username || m.author?.email || 'Unknown User'}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(m.createdAt).toLocaleString()}
-                  </span>
-                </div>
-                <p className="text-sm text-foreground">{m.content}</p>
-                {m.attachments && m.attachments.length > 0 && (
-                  <AttachmentDisplay attachments={m.attachments} />
-                )}
-              </li>
+                message={m}
+                currentUserId={currentUserId}
+                isAdmin={isAdmin}
+                onEdit={handleEditMessage}
+                onDelete={handleDeleteMessage}
+              />
             ))}
             <div ref={messagesEndRef} />
           </ul>

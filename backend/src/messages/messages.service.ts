@@ -15,6 +15,7 @@ export class MessagesService {
             name: true,
             username: true,
             email: true,
+            avatarUrl: true,
           },
         },
       },
@@ -36,6 +37,7 @@ export class MessagesService {
             name: true,
             username: true,
             email: true,
+            avatarUrl: true,
           },
         },
         attachments: {
@@ -57,7 +59,34 @@ export class MessagesService {
   }
 
   async updateContent(id: string, content: string) {
-    return this.prisma.message.update({ where: { id }, data: { content } });
+    return this.prisma.message.update({
+      where: { id },
+      data: {
+        content,
+        editedAt: new Date(),
+      },
+      include: {
+        author: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    });
+  }
+
+  async softDeleteById(id: string) {
+    return this.prisma.message.update({
+      where: { id },
+      data: {
+        isDeleted: true,
+        content: 'This message was deleted',
+      },
+    });
   }
 }
 

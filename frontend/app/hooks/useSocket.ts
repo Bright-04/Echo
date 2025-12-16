@@ -34,15 +34,34 @@ async function fetchJwt(): Promise<string | null> {
   }
 }
 
-export function useSocket(onMessage?: (msg: Message) => void) {
+type MessageEditedEvent = {
+  id: string;
+  content: string;
+  editedAt: string;
+};
+
+type MessageDeletedEvent = {
+  id: string;
+  channelId: string;
+};
+
+export function useSocket(
+  onMessage?: (msg: Message) => void,
+  onMessageEdited?: (event: MessageEditedEvent) => void,
+  onMessageDeleted?: (event: MessageDeletedEvent) => void,
+) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const onMessageRef = useRef(onMessage);
+  const onMessageEditedRef = useRef(onMessageEdited);
+  const onMessageDeletedRef = useRef(onMessageDeleted);
 
-  // Keep the callback ref up to date
+  // Keep the callback refs up to date
   useEffect(() => {
     onMessageRef.current = onMessage;
-  }, [onMessage]);
+    onMessageEditedRef.current = onMessageEdited;
+    onMessageDeletedRef.current = onMessageDeleted;
+  }, [onMessage, onMessageEdited, onMessageDeleted]);
 
   useEffect(() => {
     let mounted = true;
@@ -92,6 +111,18 @@ export function useSocket(onMessage?: (msg: Message) => void) {
         socket.on('message:new', (msg: Message) => {
           if (mounted && onMessageRef.current) {
             onMessageRef.current(msg);
+          }
+        });
+
+        socket.on('message:edited', (event: MessageEditedEvent) => {
+          if (mounted && onMessageEditedRef.current) {
+            onMessageEditedRef.current(event);
+          }
+        });
+
+        socket.on('message:deleted', (event: MessageDeletedEvent) => {
+          if (mounted && onMessageDeletedRef.current) {
+            onMessageDeletedRef.current(event);
           }
         });
 

@@ -92,6 +92,8 @@ model Message {
   authorId    String?
   author      User?        @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   content     String
+  isDeleted   Boolean      @default(false)
+  editedAt    DateTime?
   createdAt   DateTime     @default(now())
   attachments Attachment[]
 

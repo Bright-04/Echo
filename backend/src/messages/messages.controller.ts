@@ -136,7 +136,7 @@ export class MessagesController {
       throw new ForbiddenException('You can only delete your own messages or be a server admin');
     }
 
-    await this.messagesService.deleteById(id);
+    await this.messagesService.softDeleteById(id);
   }
 
   @Patch('messages/:id')
@@ -154,6 +154,21 @@ export class MessagesController {
     // Only message author can edit their message
     if (m.authorId !== userId) {
       throw new ForbiddenException('You can only edit your own messages');
+    }
+
+    // Check if message is within 15-minute edit window
+    const now = new Date();
+    const createdAt = new Date(m.createdAt);
+    const fifteenMinutesInMs = 15 * 60 * 1000;
+    const timeSinceCreation = now.getTime() - createdAt.getTime();
+
+    if (timeSinceCreation > fifteenMinutesInMs) {
+      throw new ForbiddenException('Messages can only be edited within 15 minutes of creation');
+    }
+
+    // Check if message is deleted
+    if (m.isDeleted) {
+      throw new ForbiddenException('Cannot edit deleted messages');
     }
 
     return this.messagesService.updateContent(id, body.content);

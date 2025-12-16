@@ -190,6 +190,135 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     return { ok: true, message: created };
   }
 
+  @SubscribeMessage('message:edit')
+  async handleEditMessage(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { messageId?: string; content?: string },
+  ) {
+    const messageId: string | undefined = body?.messageId;
+    const content: string | undefined = body?.content;
+
+    if (!messageId || typeof messageId !== 'string') {
+      return { ok: false, error: 'messageId required' };
+    }
+    if (!content || typeof content !== 'string' || !content.trim()) {
+      return { ok: false, error: 'content required' };
+    }
+
+    // Extract userId from JWT
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId =
+      typeof jwt === 'object'
+        ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
+        : null;
+
+    if (!userId || typeof userId !== 'string') {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    try {
+      const message = await this.messagesService.findById(messageId);
+      if (!message) {
+        return { ok: false, error: 'Message not found' };
+      }
+
+      // Only author can edit
+      if (message.authorId !== userId) {
+        return { ok: false, error: 'You can only edit your own messages' };
+      }
+
+      // Check edit time window (15 minutes)
+      const now = new Date();
+      const createdAt = new Date(message.createdAt);
+      const fifteenMinutesMs = 15 * 60 * 1000;
+      if (now.getTime() - createdAt.getTime() > fifteenMinutesMs) {
+        return { ok: false, error: 'Messages can only be edited within 15 minutes' };
+      }
+
+      // Check if deleted
+      if (message.isDeleted) {
+        return { ok: false, error: 'Cannot edit deleted messages' };
+      }
+
+      const updated = await this.messagesService.updateContent(messageId, content.trim());
+      const room = this.roomFor(message.channelId);
+      this.server.to(room).emit('message:edited', {
+        id: updated.id,
+        content: updated.content,
+        editedAt: updated.editedAt,
+      });
+      return { ok: true, message: updated };
+    } catch (err) {
+      this.logger.error('Error editing message:', err);
+      return { ok: false, error: 'Failed to edit message' };
+    }
+  }
+
+  @SubscribeMessage('message:delete')
+  async handleDeleteMessage(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { messageId?: string },
+  ) {
+    const messageId: string | undefined = body?.messageId;
+
+    if (!messageId || typeof messageId !== 'string') {
+      return { ok: false, error: 'messageId required' };
+    }
+
+    // Extract userId from JWT
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId =
+      typeof jwt === 'object'
+        ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
+        : null;
+
+    if (!userId || typeof userId !== 'string') {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    try {
+      const message = await this.messagesService.findById(messageId);
+      if (!message) {
+        return { ok: false, error: 'Message not found' };
+      }
+
+      // Get channel to check server membership
+      const channel = await this.prisma.channel.findUnique({
+        where: { id: message.channelId },
+        select: { serverId: true },
+      });
+
+      if (!channel) {
+        return { ok: false, error: 'Channel not found' };
+      }
+
+      // Check permissions: author OR admin/owner
+      const isAuthor = message.authorId === userId;
+      const membership = await this.prisma.serverMember.findUnique({
+        where: {
+          userId_serverId: { userId, serverId: channel.serverId },
+        },
+      });
+
+      const isAdmin = membership && (membership.role === 'ADMIN' || membership.role === 'OWNER');
+
+      if (!isAuthor && !isAdmin) {
+        return { ok: false, error: 'You can only delete your own messages or be a server admin' };
+      }
+
+      await this.messagesService.softDeleteById(messageId);
+      const room = this.roomFor(message.channelId);
+      this.server.to(room).emit('message:deleted', {
+        id: messageId,
+        channelId: message.channelId,
+      });
+      return { ok: true };
+    } catch (err) {
+      this.logger.error('Error deleting message:', err);
+      return { ok: false, error: 'Failed to delete message' };
+    }
+  }
+
   private roomFor(channelId: string) {
     return `channel:${channelId}`;
   }
