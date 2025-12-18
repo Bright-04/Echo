@@ -6,7 +6,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
-import { Plus, ServerIcon, Hash, User, LogOut } from 'lucide-react';
+import { Plus, ServerIcon, Hash, User, LogOut, Lock } from 'lucide-react';
 import { authFetch } from '@/lib/apiClient';
 import { CreateChannelDialog } from './CreateChannelDialog';
 import { PresenceBadge } from './PresenceBadge';
@@ -275,6 +275,7 @@ export default function Sidebar() {
                   ) : (
                     (channelsByServer[s.id] ?? []).map((c) => {
                       const isActiveChannel = activeChannelId === c.id;
+                      const isPrivate = c.isPublic === false;
                       return (
                         <li key={c.id} className="text-sm">
                           <Link
@@ -285,8 +286,12 @@ export default function Sidebar() {
                                 : ''
                             }`}
                           >
-                            <Hash className="h-3 w-3" />
-                            {c.name}
+                            {isPrivate ? (
+                              <Lock className="h-3 w-3 flex-shrink-0" />
+                            ) : (
+                              <Hash className="h-3 w-3 flex-shrink-0" />
+                            )}
+                            <span className="truncate">{c.name}</span>
                           </Link>
                         </li>
                       );

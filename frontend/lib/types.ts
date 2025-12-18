@@ -60,6 +60,7 @@ export interface ServerMember {
   role: 'OWNER' | 'ADMIN' | 'MEMBER';
   joinedAt: string;
   server?: Server;
+  user?: User;
 }
 
 export interface ApiError {

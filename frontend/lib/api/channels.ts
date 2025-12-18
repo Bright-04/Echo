@@ -178,3 +178,69 @@ export async function joinChannelViaInvite(
 
   return response.json();
 }
+
+// ==================== Channel Members ====================
+
+export interface ChannelMember {
+  id: string;
+  userId: string;
+  channelId: string;
+  joinedAt: string;
+  user?: {
+    id: string;
+    name?: string;
+    username?: string;
+    email: string;
+    avatarUrl?: string;
+  };
+}
+
+/**
+ * Add a member to a private channel
+ * Requires OWNER/ADMIN role
+ */
+export async function addChannelMember(channelId: string, userId: string): Promise<ChannelMember> {
+  const response = await authFetch(`${BASE_URL}/channels/${channelId}/members`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ userId }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to add member' }));
+    throw new Error(error.message || 'Failed to add member');
+  }
+
+  return response.json();
+}
+
+/**
+ * List channel members
+ */
+export async function listChannelMembers(channelId: string): Promise<ChannelMember[]> {
+  const response = await authFetch(`${BASE_URL}/channels/${channelId}/members`);
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to list members' }));
+    throw new Error(error.message || 'Failed to list members');
+  }
+
+  return response.json();
+}
+
+/**
+ * Remove a member from a private channel
+ * Requires OWNER/ADMIN role
+ */
+export async function removeChannelMember(channelId: string, userId: string): Promise<void> {
+  const response = await authFetch(`${BASE_URL}/channels/${channelId}/members/${userId}`, {
+    method: 'DELETE',
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to remove member' }));
+    throw new Error(error.message || 'Failed to remove member');
+  }
+}

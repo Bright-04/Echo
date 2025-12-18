@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { AlertCircle, Hash, Send, Paperclip, Loader2 } from 'lucide-react';
+import { AlertCircle, Hash, Send, Paperclip, Loader2, Lock, UserPlus, Users } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useSocket } from '../../hooks/useSocket';
 import { usePresence } from '../../hooks/usePresence';
@@ -13,6 +13,8 @@ import { AttachmentInput, type AttachmentPreview } from '@/components/Attachment
 import { MessageItem } from '@/components/MessageItem';
 import { type Attachment } from '@/components/AttachmentDisplay';
 import { TypingIndicator } from '@/components/TypingIndicator';
+import { ChannelInviteDialog } from '@/components/ChannelInviteDialog';
+import { InviteMembersDialog } from '@/components/InviteMembersDialog';
 import { toast } from 'sonner';
 
 type Message = {
@@ -37,6 +39,8 @@ type Channel = {
   id: string;
   name: string;
   serverId: string;
+  type?: string;
+  isPublic?: boolean;
 };
 
 export default function ClientChannel({ channelId }: { channelId: string }) {
@@ -51,6 +55,8 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [uploading, setUploading] = useState(false);
   const [typingUsers, setTypingUsers] = useState<Array<{ userId: string; username: string }>>([]);
   const [isTyping, setIsTyping] = useState(false);
+  const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const [showMembersDialog, setShowMembersDialog] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { updatePresence } = usePresence();
@@ -161,6 +167,11 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
       if (!channelRes.ok) {
         const errorData = await channelRes.json().catch(() => ({ message: 'Channel not found' }));
+        if (channelRes.status === 403) {
+          throw new Error(
+            'Access Denied: You do not have access to this private channel. Ask an admin for an invite.',
+          );
+        }
         throw new Error(errorData.message || 'Channel not found');
       }
 
@@ -316,11 +327,47 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     <main className="flex flex-col h-screen max-h-screen">
       {/* Header */}
       <div className="border-b p-4 bg-background">
-        <div className="flex items-center gap-2 mb-2">
-          <Hash className="h-5 w-5 text-muted-foreground" />
-          <h2 className="text-lg font-semibold">
-            {loading ? 'Loading...' : channel?.name || `Channel ${channelId}`}
-          </h2>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            {channel?.isPublic === false ? (
+              <Lock className="h-5 w-5 text-muted-foreground" />
+            ) : (
+              <Hash className="h-5 w-5 text-muted-foreground" />
+            )}
+            <h2 className="text-lg font-semibold">
+              {loading ? 'Loading...' : channel?.name || `Channel ${channelId}`}
+            </h2>
+            {channel?.isPublic === false && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium">
+                <Lock className="h-3 w-3" />
+                Private
+              </span>
+            )}
+          </div>
+
+          {/* Invite Buttons (only for private channels) */}
+          {channel?.isPublic === false && !loading && (
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowMembersDialog(true)}
+                title="Add members to this channel"
+              >
+                <UserPlus className="h-4 w-4 mr-1" />
+                Add Members
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowInviteDialog(true)}
+                title="Generate invite link"
+              >
+                <Users className="h-4 w-4 mr-1" />
+                Invite Link
+              </Button>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2 text-sm">
           <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
@@ -468,6 +515,25 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
           </Button>
         </form>
       </div>
+
+      {/* Dialogs */}
+      {channel && (
+        <>
+          <ChannelInviteDialog
+            isOpen={showInviteDialog}
+            onClose={() => setShowInviteDialog(false)}
+            channelId={channel.id}
+            channelName={channel.name}
+          />
+          <InviteMembersDialog
+            isOpen={showMembersDialog}
+            onClose={() => setShowMembersDialog(false)}
+            channelId={channel.id}
+            serverId={channel.serverId}
+            channelName={channel.name}
+          />
+        </>
+      )}
     </main>
   );
 }
