@@ -6,9 +6,10 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Plus, ServerIcon, Hash, User, LogOut, Lock } from 'lucide-react';
+import { Plus, ServerIcon, Hash, User, LogOut, Lock, UserPlus } from 'lucide-react';
 import { authFetch } from '@/lib/apiClient';
 import { CreateChannelDialog } from './CreateChannelDialog';
+import { ServerInviteDialog } from './ServerInviteDialog';
 import { PresenceBadge } from './PresenceBadge';
 import type { Channel } from '@/lib/types';
 
@@ -21,7 +22,9 @@ export default function Sidebar() {
   const [servers, setServers] = useState<Server[]>([]);
   const [channelsByServer, setChannelsByServer] = useState<Record<string, Channel[]>>({});
   const [createChannelDialogOpen, setCreateChannelDialogOpen] = useState(false);
+  const [serverInviteDialogOpen, setServerInviteDialogOpen] = useState(false);
   const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
+  const [selectedServerName, setSelectedServerName] = useState<string>('');
   const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
   const loadServersAndChannels = useCallback(async () => {
@@ -259,15 +262,30 @@ export default function Sidebar() {
                     <ServerIcon className="h-4 w-4" />
                     <span>{s.name}</span>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => openCreateChannelDialog(s.id)}
-                    className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Create channel"
-                  >
-                    <Plus className="h-3 w-3" />
-                  </Button>
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedServerId(s.id);
+                        setSelectedServerName(s.name);
+                        setServerInviteDialogOpen(true);
+                      }}
+                      className="h-6 w-6 p-0"
+                      title="Invite people to server"
+                    >
+                      <UserPlus className="h-3 w-3" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openCreateChannelDialog(s.id)}
+                      className="h-6 w-6 p-0"
+                      title="Create channel"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </Button>
+                  </div>
                 </div>
                 <ul className="ml-6 space-y-1">
                   {(channelsByServer[s.id] ?? []).length === 0 ? (
@@ -306,12 +324,20 @@ export default function Sidebar() {
 
       {/* Create Channel Dialog */}
       {selectedServerId && (
-        <CreateChannelDialog
-          serverId={selectedServerId}
-          open={createChannelDialogOpen}
-          onOpenChange={setCreateChannelDialogOpen}
-          onChannelCreated={handleChannelCreated}
-        />
+        <>
+          <CreateChannelDialog
+            serverId={selectedServerId}
+            open={createChannelDialogOpen}
+            onOpenChange={setCreateChannelDialogOpen}
+            onChannelCreated={handleChannelCreated}
+          />
+          <ServerInviteDialog
+            serverId={selectedServerId}
+            serverName={selectedServerName}
+            isOpen={serverInviteDialogOpen}
+            onClose={() => setServerInviteDialogOpen(false)}
+          />
+        </>
       )}
     </aside>
   );
