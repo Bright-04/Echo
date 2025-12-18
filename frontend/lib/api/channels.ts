@@ -11,13 +11,14 @@ export async function createChannel(
   serverId: string,
   name: string,
   type?: string,
+  isPublic?: boolean,
 ): Promise<Channel> {
   const response = await authFetch(`${BASE_URL}/channels`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ serverId, name, type }),
+    body: JSON.stringify({ serverId, name, type, isPublic }),
   });
 
   if (!response.ok) {
@@ -85,4 +86,95 @@ export async function deleteChannel(channelId: string): Promise<void> {
     const error = await response.json().catch(() => ({ message: 'Failed to delete channel' }));
     throw new Error(error.message || 'Failed to delete channel');
   }
+}
+
+// ==================== Channel Invites ====================
+
+export interface ChannelInvite {
+  id: string;
+  code: string;
+  channelId: string;
+  createdBy: string;
+  expiresAt?: string;
+  maxUses?: number;
+  uses: number;
+  createdAt: string;
+  creator?: {
+    id: string;
+    username?: string;
+    name?: string;
+  };
+}
+
+/**
+ * Create a channel invite
+ * Requires OWNER/ADMIN role
+ */
+export async function createChannelInvite(
+  channelId: string,
+  maxUses?: number,
+  expiresAt?: string,
+): Promise<ChannelInvite> {
+  const response = await authFetch(`${BASE_URL}/channels/${channelId}/invites`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ maxUses, expiresAt }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to create invite' }));
+    throw new Error(error.message || 'Failed to create invite');
+  }
+
+  return response.json();
+}
+
+/**
+ * List channel invites
+ * Requires OWNER/ADMIN role
+ */
+export async function listChannelInvites(channelId: string): Promise<ChannelInvite[]> {
+  const response = await authFetch(`${BASE_URL}/channels/${channelId}/invites`);
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to list invites' }));
+    throw new Error(error.message || 'Failed to list invites');
+  }
+
+  return response.json();
+}
+
+/**
+ * Revoke a channel invite
+ * Requires OWNER/ADMIN role
+ */
+export async function revokeChannelInvite(channelId: string, code: string): Promise<void> {
+  const response = await authFetch(`${BASE_URL}/channels/${channelId}/invites/${code}`, {
+    method: 'DELETE',
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to revoke invite' }));
+    throw new Error(error.message || 'Failed to revoke invite');
+  }
+}
+
+/**
+ * Join a channel via invite code
+ */
+export async function joinChannelViaInvite(
+  code: string,
+): Promise<{ message: string; channel: Channel }> {
+  const response = await authFetch(`${BASE_URL}/channels/join/${code}`, {
+    method: 'POST',
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to join channel' }));
+    throw new Error(error.message || 'Failed to join channel');
+  }
+
+  return response.json();
 }

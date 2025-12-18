@@ -31,6 +31,7 @@ export function CreateChannelDialog({
 }: CreateChannelDialogProps) {
   const [name, setName] = useState('');
   const [type, setType] = useState('text');
+  const [isPublic, setIsPublic] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,9 +45,10 @@ export function CreateChannelDialog({
     try {
       setLoading(true);
       setError(null);
-      const channel = await createChannel(serverId, name.trim(), type);
+      const channel = await createChannel(serverId, name.trim(), type, isPublic);
       setName('');
       setType('text');
+      setIsPublic(true);
       onChannelCreated?.(channel);
       onOpenChange(false);
 
@@ -67,6 +69,7 @@ export function CreateChannelDialog({
       if (!newOpen) {
         setName('');
         setType('text');
+        setIsPublic(true);
         setError(null);
       }
     }
@@ -106,6 +109,32 @@ export function CreateChannelDialog({
                 <option value="text">Text</option>
                 <option value="voice">Voice</option>
               </select>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="isPublic">Channel visibility</Label>
+                <p className="text-sm text-muted-foreground">
+                  {isPublic
+                    ? 'Public - All server members can see this channel'
+                    : 'Private - Only invited members can access'}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isPublic}
+                onClick={() => setIsPublic(!isPublic)}
+                disabled={loading}
+                className={`${
+                  isPublic ? 'bg-primary' : 'bg-input'
+                } relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50`}
+              >
+                <span
+                  className={`${
+                    isPublic ? 'translate-x-6' : 'translate-x-1'
+                  } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
+                />
+              </button>
             </div>
             {error && (
               <div className="flex items-center gap-2 text-sm text-destructive">

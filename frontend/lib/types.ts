@@ -20,6 +20,8 @@ export interface Channel {
   id: string;
   name: string;
   serverId: string;
+  type?: string;
+  isPublic?: boolean;
   createdAt: string;
 }
 
