@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { MoreVertical, Pencil, Trash2, Check, X } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { AttachmentDisplay, type Attachment } from '@/components/AttachmentDisplay';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { authFetch } from '@/lib/apiClient';

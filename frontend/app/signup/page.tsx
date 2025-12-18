@@ -5,7 +5,7 @@ import { signIn } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Github, AlertCircle, Loader2, Eye, EyeOff, Check, X } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { FcGoogle } from 'react-icons/fc';
 
 type PasswordStrength = {

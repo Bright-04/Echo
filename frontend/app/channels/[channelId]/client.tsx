@@ -7,7 +7,7 @@ import { useSocket } from '../../hooks/useSocket';
 import { usePresence } from '../../hooks/usePresence';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { authFetch } from '@/lib/apiClient';
 import { AttachmentInput, type AttachmentPreview } from '@/components/AttachmentInput';
 import { MessageItem } from '@/components/MessageItem';

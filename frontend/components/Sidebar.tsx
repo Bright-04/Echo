@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { Plus, ServerIcon, Hash, User, LogOut, Lock } from 'lucide-react';
 import { authFetch } from '@/lib/apiClient';
 import { CreateChannelDialog } from './CreateChannelDialog';

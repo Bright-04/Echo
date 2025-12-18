@@ -6,7 +6,7 @@ import { useSession, signIn } from 'next-auth/react';
 import { toast } from 'sonner';
 import { getServers } from '@/lib/api/servers';
 import type { Server } from '@/lib/types';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { ServerCard } from '@/components/ServerCard';
 import { CreateServerDialog } from '@/components/CreateServerDialog';
 import { Loader2, Plus, ServerIcon, LogIn } from 'lucide-react';

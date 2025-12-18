@@ -6,7 +6,7 @@ import { Hash, RefreshCw } from 'lucide-react';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ChannelListSkeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { authFetch } from '@/lib/apiClient';
 
 type Channel = { id: string; name: string; serverId?: string };
