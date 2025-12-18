@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
+import { UpdateServerDto } from './dto/update-server.dto';
 import { Role } from '@prisma/client';
 
 @Injectable()
@@ -72,6 +73,48 @@ export class ServersService {
         { role: 'asc' }, // OWNER first, then ADMIN, then MEMBER
         { joinedAt: 'asc' },
       ],
+    });
+  }
+
+  async update(id: string, data: UpdateServerDto) {
+    return this.prisma.server.update({
+      where: { id },
+      data,
+    });
+  }
+
+  async removeMember(serverId: string, userId: string) {
+    // Check if user is server owner (cannot kick owner)
+    const server = await this.findById(serverId);
+    if (server?.ownerId === userId) {
+      throw new Error('Cannot remove server owner');
+    }
+
+    return this.prisma.serverMember.delete({
+      where: {
+        userId_serverId: {
+          userId,
+          serverId,
+        },
+      },
+    });
+  }
+
+  async updateMemberRole(serverId: string, userId: string, role: Role) {
+    // Check if user is server owner (cannot change owner role)
+    const server = await this.findById(serverId);
+    if (server?.ownerId === userId) {
+      throw new Error('Cannot change server owner role');
+    }
+
+    return this.prisma.serverMember.update({
+      where: {
+        userId_serverId: {
+          userId,
+          serverId,
+        },
+      },
+      data: { role },
     });
   }
 }

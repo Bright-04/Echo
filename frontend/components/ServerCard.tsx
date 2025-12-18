@@ -95,6 +95,17 @@ export function ServerCard({ server, onDelete, onInvite }: ServerCardProps) {
             <UserPlus className="h-4 w-4 mr-2" />
             Invite
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(`/servers/${server.id}/settings`);
+            }}
+            title="Server settings"
+          >
+            Settings
+          </Button>
         </div>
         <Button
           variant="ghost"

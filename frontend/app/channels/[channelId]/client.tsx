@@ -83,7 +83,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     console.log('Session user:', session?.user);
   }, [session]);
 
-  const currentUserId = session?.user?.id as string | undefined;
+  const currentUserId = session?.user?.id;
   const isAdmin = false; // TODO: Get from server member role
 
   const scrollToBottom = () => {

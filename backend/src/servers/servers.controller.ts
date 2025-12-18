@@ -9,13 +9,17 @@ import {
   HttpCode,
   UseGuards,
   Req,
+  Patch,
+  BadRequestException,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { ServersService } from './servers.service';
 import { CreateServerDto } from './dto/create-server.dto';
+import { UpdateServerDto } from './dto/update-server.dto';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
+import { Role } from '@prisma/client';
 
 @Controller('servers')
 @UseGuards(AuthGuard('jwt'))
@@ -59,6 +63,48 @@ export class ServersController {
     const server = await this.serversService.findById(id);
     if (!server) throw new NotFoundException('Server not found');
     return this.serversService.getServerMembers(id);
+  }
+
+  @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles('owner', 'admin')
+  async update(@Param('id') id: string, @Body() dto: UpdateServerDto) {
+    const server = await this.serversService.findById(id);
+    if (!server) throw new NotFoundException('Server not found');
+    return this.serversService.update(id, dto);
+  }
+
+  @Delete(':id/members/:userId')
+  @HttpCode(204)
+  @UseGuards(RolesGuard)
+  @Roles('owner', 'admin')
+  async kickMember(@Param('id') serverId: string, @Param('userId') userId: string) {
+    const server = await this.serversService.findById(serverId);
+    if (!server) throw new NotFoundException('Server not found');
+
+    try {
+      await this.serversService.removeMember(serverId, userId);
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
+  }
+
+  @Patch(':id/members/:userId')
+  @UseGuards(RolesGuard)
+  @Roles('owner')
+  async changeRole(
+    @Param('id') serverId: string,
+    @Param('userId') userId: string,
+    @Body() dto: { role: Role },
+  ) {
+    const server = await this.serversService.findById(serverId);
+    if (!server) throw new NotFoundException('Server not found');
+
+    try {
+      return await this.serversService.updateMemberRole(serverId, userId, dto.role);
+    } catch (error) {
+      throw new BadRequestException(error.message);
+    }
   }
 }
 
