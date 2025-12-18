@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Avatar } from '@/components/Avatar';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getServerMembers } from '@/lib/api/servers';
 import { addChannelMember, listChannelMembers } from '@/lib/api/channels';
 import type { ServerMember } from '@/lib/types';
@@ -118,11 +118,15 @@ export function InviteMembersDialog({
                     className="flex items-center justify-between rounded-md border p-3 hover:bg-accent/50"
                   >
                     <div className="flex items-center gap-3">
-                      <Avatar
-                        src={user?.avatarUrl}
-                        alt={user?.name || user?.username || 'User'}
-                        size="sm"
-                      />
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage
+                          src={user?.avatarUrl}
+                          alt={user?.name || user?.username || 'User'}
+                        />
+                        <AvatarFallback>
+                          {(user?.name || user?.username || 'U').substring(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
                       <div className="flex flex-col">
                         <span className="font-medium">
                           {user?.name || user?.username || 'Unknown User'}
