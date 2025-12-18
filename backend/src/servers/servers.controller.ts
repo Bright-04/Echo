@@ -53,6 +53,13 @@ export class ServersController {
     // RolesGuard will verify user is OWNER before allowing deletion
     await this.serversService.deleteById(id);
   }
+
+  @Get(':id/members')
+  async getMembers(@Param('id') id: string) {
+    const server = await this.serversService.findById(id);
+    if (!server) throw new NotFoundException('Server not found');
+    return this.serversService.getServerMembers(id);
+  }
 }
 
 export default ServersController;

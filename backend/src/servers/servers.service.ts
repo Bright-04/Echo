@@ -53,6 +53,27 @@ export class ServersService {
   async deleteById(id: string) {
     return this.prisma.server.delete({ where: { id } });
   }
+
+  async getServerMembers(serverId: string) {
+    return this.prisma.serverMember.findMany({
+      where: { serverId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+            avatarUrl: true,
+          },
+        },
+      },
+      orderBy: [
+        { role: 'asc' }, // OWNER first, then ADMIN, then MEMBER
+        { joinedAt: 'asc' },
+      ],
+    });
+  }
 }
 
 export default ServersService;

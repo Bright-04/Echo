@@ -15,6 +15,7 @@ import { type Attachment } from '@/components/AttachmentDisplay';
 import { TypingIndicator } from '@/components/TypingIndicator';
 import { ChannelInviteDialog } from '@/components/ChannelInviteDialog';
 import { InviteMembersDialog } from '@/components/InviteMembersDialog';
+import { MemberList } from '@/components/MemberList';
 import { toast } from 'sonner';
 
 type Message = {
@@ -43,10 +44,25 @@ type Channel = {
   isPublic?: boolean;
 };
 
+type Member = {
+  id: string;
+  userId: string;
+  user?: {
+    id: string;
+    name?: string | null;
+    username?: string | null;
+    email?: string | null;
+    avatarUrl?: string | null;
+  };
+  role: 'OWNER' | 'ADMIN' | 'MEMBER';
+};
+
 export default function ClientChannel({ channelId }: { channelId: string }) {
   const { data: session } = useSession();
   const [channel, setChannel] = useState<Channel | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [serverMembers, setServerMembers] = useState<Member[]>([]);
+  const [showMemberList, setShowMemberList] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [content, setContent] = useState('');
@@ -187,6 +203,15 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
       setChannel(channelData);
       setMessages(messagesData);
+
+      // Load server members
+      if (channelData.serverId) {
+        const membersRes = await authFetch(`${backend}/servers/${channelData.serverId}/members`);
+        if (membersRes.ok) {
+          const membersData = await membersRes.json();
+          setServerMembers(membersData);
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'An unexpected error occurred');
       // eslint-disable-next-line no-console
@@ -345,29 +370,42 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
             )}
           </div>
 
-          {/* Invite Buttons (only for private channels) */}
-          {channel?.isPublic === false && !loading && (
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setShowMembersDialog(true)}
-                title="Add members to this channel"
-              >
-                <UserPlus className="h-4 w-4 mr-1" />
-                Add Members
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setShowInviteDialog(true)}
-                title="Generate invite link"
-              >
-                <Users className="h-4 w-4 mr-1" />
-                Invite Link
-              </Button>
-            </div>
-          )}
+          <div className="flex items-center gap-2">
+            {/* Invite Buttons (only for private channels) */}
+            {channel?.isPublic === false && !loading && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowMembersDialog(true)}
+                  title="Add members to this channel"
+                >
+                  <UserPlus className="h-4 w-4 mr-1" />
+                  Add Members
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowInviteDialog(true)}
+                  title="Generate invite link"
+                >
+                  <Users className="h-4 w-4 mr-1" />
+                  Invite Link
+                </Button>
+              </>
+            )}
+
+            {/* Toggle Member List */}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setShowMemberList(!showMemberList)}
+              title={showMemberList ? 'Hide members' : 'Show members'}
+              className="lg:hidden"
+            >
+              <Users className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
         <div className="flex items-center gap-2 text-sm">
           <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'}`} />
@@ -392,128 +430,148 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
         )}
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {loading && (
-          <div className="space-y-3">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <MessageSkeleton key={i} />
-            ))}
-          </div>
-        )}
-
-        {error && !loading && (
-          <ErrorAlert title="Failed to load channel" message={error} onRetry={loadChannelData} />
-        )}
-
-        {!loading && !error && messages.length === 0 && (
-          <div className="text-center py-12 text-muted-foreground">
-            <Hash className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p>No messages yet. Start the conversation!</p>
-          </div>
-        )}
-
-        {!loading && !error && messages.length > 0 && (
-          <ul className="space-y-3">
-            {messages.map((m) => (
-              <MessageItem
-                key={m.id}
-                message={m}
-                currentUserId={currentUserId}
-                isAdmin={isAdmin}
-                onEdit={handleEditMessage}
-                onDelete={handleDeleteMessage}
-              />
-            ))}
-            <div ref={messagesEndRef} />
-          </ul>
-        )}
-
-        {/* Typing Indicator */}
-        {typingUsers.length > 0 && <TypingIndicator typingUsers={typingUsers} />}
-      </div>
-
-      {/* Input */}
-      <div className="border-t p-4 bg-background">
-        {sendError && (
-          <div className="mb-2 p-2 bg-destructive/10 border border-destructive/20 rounded-md">
-            <p className="text-xs text-destructive">{sendError}</p>
-          </div>
-        )}
-
-        {/* Attachment Preview */}
-        <AttachmentInput
-          attachments={attachments}
-          onAttachmentsChange={setAttachments}
-          disabled={!isConnected || uploading}
-        />
-
-        <form onSubmit={handleSend} className="flex gap-2 mt-2">
-          <label htmlFor="attachment-input">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={!isConnected || uploading}
-              onClick={() => document.getElementById('attachment-input')?.click()}
-            >
-              <Paperclip className="h-4 w-4" />
-            </Button>
-          </label>
-          <input
-            className="flex-1 px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-            value={content}
-            onChange={(e) => {
-              setContent(e.target.value);
-
-              // Handle typing indicators with debouncing
-              if (e.target.value.trim()) {
-                // Only send typing:start once
-                if (!isTyping && sendTypingStart) {
-                  const currentChannelId = channelId; // Capture in closure
-                  sendTypingStart(currentChannelId);
-                  setIsTyping(true);
-                }
-
-                // Clear previous timeout
-                if (typingTimeoutRef.current) {
-                  clearTimeout(typingTimeoutRef.current);
-                }
-
-                // Set new timeout to stop typing after 2 seconds of no input
-                typingTimeoutRef.current = setTimeout(() => {
-                  const currentChannelId = channelId; // Capture in closure
-                  if (sendTypingStop) {
-                    sendTypingStop(currentChannelId);
-                    setIsTyping(false);
-                  }
-                }, 2000);
-              } else if (!e.target.value.trim()) {
-                // Immediately stop typing if input is cleared
-                if (isTyping && sendTypingStop) {
-                  sendTypingStop(channelId);
-                  setIsTyping(false);
-                }
-                if (typingTimeoutRef.current) {
-                  clearTimeout(typingTimeoutRef.current);
-                  typingTimeoutRef.current = null;
-                }
-              }
-            }}
-            placeholder={isConnected ? 'Write a message...' : 'Sign in to send messages'}
-            disabled={!isConnected || uploading}
-          />
-          <Button
-            type="submit"
-            disabled={!isConnected || uploading || (!content.trim() && attachments.length === 0)}
-          >
-            {uploading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
+      {/* Main Content: Messages + Member List */}
+      <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-0">
+        {/* Messages */}
+        <div className="flex flex-col overflow-hidden">
+          <div className="flex-1 overflow-y-auto p-4">
+            {loading && (
+              <div className="space-y-3">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <MessageSkeleton key={i} />
+                ))}
+              </div>
             )}
-          </Button>
-        </form>
+
+            {error && !loading && (
+              <ErrorAlert
+                title="Failed to load channel"
+                message={error}
+                onRetry={loadChannelData}
+              />
+            )}
+
+            {!loading && !error && messages.length === 0 && (
+              <div className="text-center py-12 text-muted-foreground">
+                <Hash className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p>No messages yet. Start the conversation!</p>
+              </div>
+            )}
+
+            {!loading && !error && messages.length > 0 && (
+              <ul className="space-y-3">
+                {messages.map((m) => (
+                  <MessageItem
+                    key={m.id}
+                    message={m}
+                    currentUserId={currentUserId}
+                    isAdmin={isAdmin}
+                    onEdit={handleEditMessage}
+                    onDelete={handleDeleteMessage}
+                  />
+                ))}
+                <div ref={messagesEndRef} />
+              </ul>
+            )}
+
+            {/* Typing Indicator */}
+            {typingUsers.length > 0 && <TypingIndicator typingUsers={typingUsers} />}
+          </div>
+
+          {/* Input */}
+          <div className="border-t p-4 bg-background">
+            {sendError && (
+              <div className="mb-2 p-2 bg-destructive/10 border border-destructive/20 rounded-md">
+                <p className="text-xs text-destructive">{sendError}</p>
+              </div>
+            )}
+
+            {/* Attachment Preview */}
+            <AttachmentInput
+              attachments={attachments}
+              onAttachmentsChange={setAttachments}
+              disabled={!isConnected || uploading}
+            />
+
+            <form onSubmit={handleSend} className="flex gap-2 mt-2">
+              <label htmlFor="attachment-input">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!isConnected || uploading}
+                  onClick={() => document.getElementById('attachment-input')?.click()}
+                >
+                  <Paperclip className="h-4 w-4" />
+                </Button>
+              </label>
+              <input
+                className="flex-1 px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
+                value={content}
+                onChange={(e) => {
+                  setContent(e.target.value);
+
+                  // Handle typing indicators with debouncing
+                  if (e.target.value.trim()) {
+                    // Only send typing:start once
+                    if (!isTyping && sendTypingStart) {
+                      const currentChannelId = channelId; // Capture in closure
+                      sendTypingStart(currentChannelId);
+                      setIsTyping(true);
+                    }
+
+                    // Clear previous timeout
+                    if (typingTimeoutRef.current) {
+                      clearTimeout(typingTimeoutRef.current);
+                    }
+
+                    // Set new timeout to stop typing after 2 seconds of no input
+                    typingTimeoutRef.current = setTimeout(() => {
+                      const currentChannelId = channelId; // Capture in closure
+                      if (sendTypingStop) {
+                        sendTypingStop(currentChannelId);
+                        setIsTyping(false);
+                      }
+                    }, 2000);
+                  } else if (!e.target.value.trim()) {
+                    // Immediately stop typing if input is cleared
+                    if (isTyping && sendTypingStop) {
+                      sendTypingStop(channelId);
+                      setIsTyping(false);
+                    }
+                    if (typingTimeoutRef.current) {
+                      clearTimeout(typingTimeoutRef.current);
+                      typingTimeoutRef.current = null;
+                    }
+                  }
+                }}
+                placeholder={isConnected ? 'Write a message...' : 'Sign in to send messages'}
+                disabled={!isConnected || uploading}
+              />
+              <Button
+                type="submit"
+                disabled={
+                  !isConnected || uploading || (!content.trim() && attachments.length === 0)
+                }
+              >
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+              </Button>
+            </form>
+          </div>
+        </div>
+
+        {/* Member List Panel */}
+        <div
+          className={`border-l bg-muted/30 overflow-y-auto p-4 ${
+            showMemberList ? 'block' : 'hidden'
+          } lg:block`}
+        >
+          <MemberList members={serverMembers} />
+        </div>
       </div>
 
       {/* Dialogs */}
