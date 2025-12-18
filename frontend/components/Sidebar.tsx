@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Plus, ServerIcon, Hash, User, LogOut } from 'lucide-react';
 import { authFetch } from '@/lib/apiClient';
 import { CreateChannelDialog } from './CreateChannelDialog';
+import { PresenceBadge } from './PresenceBadge';
 import type { Channel } from '@/lib/types';
 
 type Server = { id: string; name: string };
@@ -160,11 +161,10 @@ export default function Sidebar() {
                   {getInitials(session.user.name, session.user.email)}
                 </span>
               )}
-              {/* Online status indicator */}
-              <div
-                className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 border-2 border-background rounded-full"
-                title="Online"
-              />
+              {/* Real presence status */}
+              <div className="absolute -bottom-0.5 -right-0.5">
+                <PresenceBadge userId={session.user.id as string} />
+              </div>
             </div>
             <div
               className="flex-1 min-w-0"
@@ -173,10 +173,7 @@ export default function Sidebar() {
               <p className="text-sm font-medium truncate">
                 {session.user.name || session.user.email}
               </p>
-              <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />
-                {session.user.email}
-              </p>
+              <PresenceBadge userId={session.user.id as string} showText className="text-xs" />
             </div>
           </div>
         ) : (

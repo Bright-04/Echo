@@ -28,7 +28,10 @@ export class MessagesService {
 
   async findByChannel(channelId: string) {
     return this.prisma.message.findMany({
-      where: { channelId },
+      where: {
+        channelId,
+        isDeleted: false, // Exclude soft-deleted messages from REST API
+      },
       orderBy: { createdAt: 'asc' },
       include: {
         author: {

@@ -5,6 +5,10 @@
  * - client -> server: `join:channel` { channelId }
  * - client -> server: `message:send` { channelId, content }
  * - server -> client: `message:new` { id, channelId, authorId, content, createdAt }
+ * - client -> server: `typing:start` { channelId }
+ * - client -> server: `typing:stop` { channelId }
+ * - server -> client: `typing:update` { channelId, userId, username, isTyping }
+ * - server -> client: `presence:update` { userId, status } - status: online|offline|away
  *
  * Auth:
  * - Requires JWT signed with NEXTAUTH_SECRET provided via one of:
@@ -42,6 +46,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
   private readonly logger = new Logger(RealtimeGateway.name);
 
+  // In-memory presence storage (userId -> status)
+  // For production, consider using Redis for scalability
+  private presenceMap = new Map<string, 'online' | 'offline' | 'away'>();
+
+  // Typing indicator tracking (channelId -> Set<userId>)
+  private typingUsers = new Map<string, Map<string, NodeJS.Timeout>>();
+
   constructor(
     private authService: AuthService,
     private messagesService: MessagesService,
@@ -67,10 +78,34 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
   handleConnection(client: Socket) {
     this.logger.debug(`Client connected: ${client.id}`);
+
+    // Set user as online
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId = this.extractUserId(jwt);
+    if (userId) {
+      this.setPresence(userId, 'online');
+    }
   }
 
   handleDisconnect(client: Socket) {
     this.logger.debug(`Client disconnected: ${client.id}`);
+
+    // Set user as offline
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId = this.extractUserId(jwt);
+    if (userId) {
+      this.setPresence(userId, 'offline');
+
+      // Clear any typing indicators for this user
+      this.typingUsers.forEach((users, channelId) => {
+        if (users.has(userId)) {
+          const timeout = users.get(userId);
+          if (timeout) clearTimeout(timeout);
+          users.delete(userId);
+          this.emitTypingUpdate(channelId, userId, false);
+        }
+      });
+    }
   }
 
   @SubscribeMessage('join:channel')
@@ -319,6 +354,57 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     }
   }
 
+  @SubscribeMessage('typing:start')
+  async handleTypingStart(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { channelId?: string },
+  ) {
+    const channelId: string | undefined = body?.channelId;
+    if (!channelId || typeof channelId !== 'string') {
+      return { ok: false, error: 'channelId required' };
+    }
+
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId = this.extractUserId(jwt);
+    if (!userId) {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    // Verify user is member of the channel
+    try {
+      const hasAccess = await this.verifyChannelAccess(userId, channelId);
+      if (!hasAccess) {
+        return { ok: false, error: 'Access denied' };
+      }
+    } catch (err) {
+      this.logger.error('Error verifying channel access:', err);
+      return { ok: false, error: 'Failed to verify access' };
+    }
+
+    this.setTyping(channelId, userId, true);
+    return { ok: true };
+  }
+
+  @SubscribeMessage('typing:stop')
+  async handleTypingStop(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { channelId?: string },
+  ) {
+    const channelId: string | undefined = body?.channelId;
+    if (!channelId || typeof channelId !== 'string') {
+      return { ok: false, error: 'channelId required' };
+    }
+
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId = this.extractUserId(jwt);
+    if (!userId) {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    this.setTyping(channelId, userId, false);
+    return { ok: true };
+  }
+
   private roomFor(channelId: string) {
     return `channel:${channelId}`;
   }
@@ -334,5 +420,111 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     const fromQuery = socket.handshake.query?.token;
     if (typeof fromQuery === 'string' && fromQuery.length > 0) return fromQuery;
     return null;
+  }
+
+  private extractUserId(jwt: JwtUserPayload | string | undefined): string | null {
+    if (typeof jwt === 'object') {
+      return jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null) || null;
+    }
+    return null;
+  }
+
+  private async verifyChannelAccess(userId: string, channelId: string): Promise<boolean> {
+    const channel = await this.prisma.channel.findUnique({
+      where: { id: channelId },
+      select: { serverId: true },
+    });
+
+    if (!channel) return false;
+
+    const membership = await this.prisma.serverMember.findUnique({
+      where: {
+        userId_serverId: {
+          userId,
+          serverId: channel.serverId,
+        },
+      },
+    });
+
+    return !!membership;
+  }
+
+  private setTyping(channelId: string, userId: string, isTyping: boolean) {
+    if (!this.typingUsers.has(channelId)) {
+      this.typingUsers.set(channelId, new Map());
+    }
+
+    const channelTyping = this.typingUsers.get(channelId)!;
+
+    if (isTyping) {
+      // Clear existing timeout if any
+      const existingTimeout = channelTyping.get(userId);
+      if (existingTimeout) {
+        clearTimeout(existingTimeout);
+      }
+
+      // Set new timeout to auto-stop typing after 3 seconds
+      const timeout = setTimeout(() => {
+        channelTyping.delete(userId);
+        this.emitTypingUpdate(channelId, userId, false);
+      }, 3000);
+
+      channelTyping.set(userId, timeout);
+      this.emitTypingUpdate(channelId, userId, true);
+    } else {
+      // Stop typing
+      const timeout = channelTyping.get(userId);
+      if (timeout) {
+        clearTimeout(timeout);
+      }
+      channelTyping.delete(userId);
+      this.emitTypingUpdate(channelId, userId, false);
+    }
+  }
+
+  private async emitTypingUpdate(channelId: string, userId: string, isTyping: boolean) {
+    try {
+      const user = await this.usersService.findById(userId);
+      const room = this.roomFor(channelId);
+      this.server.to(room).emit('typing:update', {
+        channelId,
+        userId,
+        username: user?.username || 'Unknown',
+        isTyping,
+      });
+    } catch (err) {
+      this.logger.error('Error emitting typing update:', err);
+    }
+  }
+
+  private setPresence(userId: string, status: 'online' | 'offline' | 'away') {
+    const previousStatus = this.presenceMap.get(userId);
+    if (previousStatus === status) return; // No change
+
+    this.presenceMap.set(userId, status);
+
+    // Emit presence update to all connected clients
+    this.server.emit('presence:update', {
+      userId,
+      status,
+      timestamp: new Date().toISOString(),
+    });
+
+    this.logger.debug(`User ${userId} presence: ${status}`);
+  }
+
+  /**
+   * Get current presence status for a user
+   */
+  getPresence(userId: string): 'online' | 'offline' | 'away' {
+    return this.presenceMap.get(userId) || 'offline';
+  }
+
+  /**
+   * Get all users currently typing in a channel
+   */
+  getTypingUsers(channelId: string): string[] {
+    const channelTyping = this.typingUsers.get(channelId);
+    return channelTyping ? Array.from(channelTyping.keys()) : [];
   }
 }

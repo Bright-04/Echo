@@ -45,23 +45,42 @@ type MessageDeletedEvent = {
   channelId: string;
 };
 
+type TypingUpdateEvent = {
+  channelId: string;
+  userId: string;
+  username: string;
+  isTyping: boolean;
+};
+
+type PresenceUpdateEvent = {
+  userId: string;
+  status: 'online' | 'offline' | 'away';
+  timestamp: string;
+};
+
 export function useSocket(
   onMessage?: (msg: Message) => void,
   onMessageEdited?: (event: MessageEditedEvent) => void,
   onMessageDeleted?: (event: MessageDeletedEvent) => void,
+  onTypingUpdate?: (event: TypingUpdateEvent) => void,
+  onPresenceUpdate?: (event: PresenceUpdateEvent) => void,
 ) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const onMessageRef = useRef(onMessage);
   const onMessageEditedRef = useRef(onMessageEdited);
   const onMessageDeletedRef = useRef(onMessageDeleted);
+  const onTypingUpdateRef = useRef(onTypingUpdate);
+  const onPresenceUpdateRef = useRef(onPresenceUpdate);
 
   // Keep the callback refs up to date
   useEffect(() => {
     onMessageRef.current = onMessage;
     onMessageEditedRef.current = onMessageEdited;
     onMessageDeletedRef.current = onMessageDeleted;
-  }, [onMessage, onMessageEdited, onMessageDeleted]);
+    onTypingUpdateRef.current = onTypingUpdate;
+    onPresenceUpdateRef.current = onPresenceUpdate;
+  }, [onMessage, onMessageEdited, onMessageDeleted, onTypingUpdate, onPresenceUpdate]);
 
   useEffect(() => {
     let mounted = true;
@@ -126,6 +145,18 @@ export function useSocket(
           }
         });
 
+        socket.on('typing:update', (event: TypingUpdateEvent) => {
+          if (mounted && onTypingUpdateRef.current) {
+            onTypingUpdateRef.current(event);
+          }
+        });
+
+        socket.on('presence:update', (event: PresenceUpdateEvent) => {
+          if (mounted && onPresenceUpdateRef.current) {
+            onPresenceUpdateRef.current(event);
+          }
+        });
+
         socketRef.current = socket;
       } catch (err) {
         // eslint-disable-next-line no-console
@@ -166,5 +197,34 @@ export function useSocket(
     );
   };
 
-  return { socket: socketRef.current, isConnected, joinChannel, sendMessage };
+  const sendTypingStart = (channelId: string) => {
+    if (!socketRef.current) return;
+    socketRef.current.emit(
+      'typing:start',
+      { channelId },
+      (resp: { ok?: boolean; error?: string }) => {
+        if (!resp.ok) console.error('Failed to send typing:start:', resp.error);
+      },
+    );
+  };
+
+  const sendTypingStop = (channelId: string) => {
+    if (!socketRef.current) return;
+    socketRef.current.emit(
+      'typing:stop',
+      { channelId },
+      (resp: { ok?: boolean; error?: string }) => {
+        if (!resp.ok) console.error('Failed to send typing:stop:', resp.error);
+      },
+    );
+  };
+
+  return {
+    socket: socketRef.current,
+    isConnected,
+    joinChannel,
+    sendMessage,
+    sendTypingStart,
+    sendTypingStop,
+  };
 }

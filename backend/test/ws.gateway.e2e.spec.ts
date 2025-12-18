@@ -16,6 +16,7 @@ type SocketClient = {
   on: (event: string, handler: (...args: unknown[]) => void) => void;
   emit: (event: string, ...args: unknown[]) => void;
   disconnect: () => void;
+  connect: () => SocketClient;
 };
 import jwt from 'jsonwebtoken';
 
@@ -178,5 +179,155 @@ describe('WebSocket Gateway (e2e)', () => {
     expect(newMsg.channelId).toBe(channelId);
 
     client.disconnect();
+  });
+
+  maybeIt('should handle typing indicators', async () => {
+    // Create test server, channel, and user
+    const prisma = app.get(PrismaService);
+    const userId = 'user-typing-test';
+    const email = `typing-${Date.now()}@test.com`;
+    await prisma.user.create({ data: { id: userId, email, username: 'typinguser' } });
+
+    const serverId = 'srv-typing-1';
+    await prisma.server.create({
+      data: { id: serverId, name: 'Typing Server', ownerId: userId },
+    });
+    await prisma.serverMember.create({
+      data: { serverId, userId, role: 'OWNER' },
+    });
+
+    const channelId = 'chan-typing-1';
+    await prisma.channel.create({
+      data: { id: channelId, serverId, name: 'typing-channel', type: 'TEXT' },
+    });
+
+    // Create JWT token
+    const token = jwt.sign({ sub: userId }, NEXTAUTH_SECRET, { expiresIn: '1h' });
+
+    // Connect client
+    const client = io(`${baseURL}`, {
+      auth: { token },
+      transports: ['websocket'],
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      client.on('connect_error', (...args: unknown[]) => reject(args[0] as Error));
+      client.on('connect', () => resolve());
+    });
+
+    // Join channel
+    const joinResp = await new Promise<{ ok?: boolean; error?: string } | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), 2000);
+      client.emit('join:channel', { channelId }, (resp: { ok?: boolean; error?: string }) => {
+        clearTimeout(timer);
+        resolve(resp);
+      });
+    });
+    expect(joinResp?.ok).toBe(true);
+
+    // Listen for typing updates
+    const typingUpdates: Array<{ userId: string; isTyping: boolean }> = [];
+    client.on('typing:update', (...args: unknown[]) => {
+      const data = args[0] as { userId: string; isTyping: boolean };
+      typingUpdates.push(data);
+    });
+
+    // Send typing:start
+    const startResp = await new Promise<{ ok?: boolean; error?: string } | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), 2000);
+      client.emit('typing:start', { channelId }, (resp: { ok?: boolean; error?: string }) => {
+        clearTimeout(timer);
+        resolve(resp);
+      });
+    });
+    expect(startResp?.ok).toBe(true);
+
+    // Wait for typing update
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(typingUpdates.length).toBeGreaterThan(0);
+    expect(typingUpdates[0].userId).toBe(userId);
+    expect(typingUpdates[0].isTyping).toBe(true);
+
+    // Send typing:stop
+    const stopResp = await new Promise<{ ok?: boolean; error?: string } | null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), 2000);
+      client.emit('typing:stop', { channelId }, (resp: { ok?: boolean; error?: string }) => {
+        clearTimeout(timer);
+        resolve(resp);
+      });
+    });
+    expect(stopResp?.ok).toBe(true);
+
+    // Wait for stop update
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const stopUpdate = typingUpdates.find((u) => !u.isTyping);
+    expect(stopUpdate).toBeDefined();
+    expect(stopUpdate?.userId).toBe(userId);
+
+    client.disconnect();
+  });
+
+  maybeIt('should track user presence on connect/disconnect', async () => {
+    // Create two test users
+    const prisma = app.get(PrismaService);
+    const userId1 = 'user-presence-test-1';
+    const userId2 = 'user-presence-test-2';
+    const email1 = `presence1-${Date.now()}@test.com`;
+    const email2 = `presence2-${Date.now()}@test.com`;
+    await prisma.user.create({ data: { id: userId1, email: email1, username: 'presenceuser1' } });
+    await prisma.user.create({ data: { id: userId2, email: email2, username: 'presenceuser2' } });
+
+    // Create JWT tokens
+    const token1 = jwt.sign({ sub: userId1 }, NEXTAUTH_SECRET, { expiresIn: '1h' });
+    const token2 = jwt.sign({ sub: userId2 }, NEXTAUTH_SECRET, { expiresIn: '1h' });
+
+    // Connect first client (observer)
+    const observer = io(`${baseURL}`, {
+      auth: { token: token1 },
+      transports: ['websocket'],
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      observer.on('connect_error', (...args: unknown[]) => reject(args[0] as Error));
+      observer.on('connect', () => resolve());
+    });
+
+    // Track presence updates on observer
+    const presenceUpdates: Array<{ userId: string; status: string }> = [];
+    observer.on('presence:update', (...args: unknown[]) => {
+      const data = args[0] as { userId: string; status: string };
+      presenceUpdates.push(data);
+    });
+
+    // Wait a moment
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    // Connect second client
+    const client2 = io(`${baseURL}`, {
+      auth: { token: token2 },
+      transports: ['websocket'],
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      client2.on('connect_error', (...args: unknown[]) => reject(args[0] as Error));
+      client2.on('connect', () => resolve());
+    });
+
+    // Wait for online presence update for user2
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const onlineUpdate = presenceUpdates.find((u) => u.userId === userId2 && u.status === 'online');
+    expect(onlineUpdate).toBeDefined();
+
+    // Disconnect client2
+    client2.disconnect();
+
+    // Wait for offline update
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const offlineUpdate = presenceUpdates.find(
+      (u) => u.userId === userId2 && u.status === 'offline',
+    );
+    expect(offlineUpdate).toBeDefined();
+
+    observer.disconnect();
   });
 });

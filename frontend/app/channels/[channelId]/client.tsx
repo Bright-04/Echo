@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { AlertCircle, Hash, Send, Paperclip, Loader2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useSocket } from '../../hooks/useSocket';
+import { usePresence } from '../../hooks/usePresence';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +12,7 @@ import { authFetch } from '@/lib/apiClient';
 import { AttachmentInput, type AttachmentPreview } from '@/components/AttachmentInput';
 import { MessageItem } from '@/components/MessageItem';
 import { type Attachment } from '@/components/AttachmentDisplay';
+import { TypingIndicator } from '@/components/TypingIndicator';
 import { toast } from 'sonner';
 
 type Message = {
@@ -47,7 +49,10 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<AttachmentPreview[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [typingUsers, setTypingUsers] = useState<Array<{ userId: string; username: string }>>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const { updatePresence } = usePresence();
 
   // Debug: Log session structure
   useEffect(() => {
@@ -83,12 +88,40 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     );
   }, []);
 
-  const { joinChannel, sendMessage, isConnected } = useSocket(
+  const handleTypingUpdate = useCallback(
+    (event: { channelId: string; userId: string; username: string; isTyping: boolean }) => {
+      // Only show typing for this channel and exclude current user
+      if (event.channelId !== channelId || event.userId === currentUserId) return;
+
+      setTypingUsers((prev) => {
+        if (event.isTyping) {
+          // Add user if not already in the list
+          if (prev.find((u) => u.userId === event.userId)) return prev;
+          return [...prev, { userId: event.userId, username: event.username }];
+        } else {
+          // Remove user from the list
+          return prev.filter((u) => u.userId !== event.userId);
+        }
+      });
+    },
+    [channelId, currentUserId],
+  );
+
+  const handlePresenceUpdate = useCallback(
+    (event: { userId: string; status: 'online' | 'offline' | 'away'; timestamp: string }) => {
+      updatePresence(event.userId, event.status, event.timestamp);
+    },
+    [updatePresence],
+  );
+
+  const { joinChannel, sendMessage, sendTypingStart, sendTypingStop, isConnected } = useSocket(
     (msg) => {
       setMessages((prev) => [...prev, msg]);
     },
     handleMessageEdited,
     handleMessageDeleted,
+    handleTypingUpdate,
+    handlePresenceUpdate,
   );
 
   const loadChannelData = useCallback(async () => {
@@ -152,6 +185,13 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     try {
       setSendError(null);
       setUploading(true);
+
+      // Stop typing indicator
+      if (sendTypingStop) sendTypingStop(channelId);
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
+      }
 
       const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
@@ -304,6 +344,9 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
             <div ref={messagesEndRef} />
           </ul>
         )}
+
+        {/* Typing Indicator */}
+        {typingUsers.length > 0 && <TypingIndicator typingUsers={typingUsers} />}
       </div>
 
       {/* Input */}
@@ -336,7 +379,31 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
           <input
             className="flex-1 px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={(e) => {
+              setContent(e.target.value);
+
+              // Handle typing indicators
+              if (e.target.value.trim() && sendTypingStart) {
+                sendTypingStart(channelId);
+
+                // Clear previous timeout
+                if (typingTimeoutRef.current) {
+                  clearTimeout(typingTimeoutRef.current);
+                }
+
+                // Set new timeout to stop typing after 2 seconds of no input
+                typingTimeoutRef.current = setTimeout(() => {
+                  if (sendTypingStop) sendTypingStop(channelId);
+                }, 2000);
+              } else if (!e.target.value.trim() && sendTypingStop) {
+                // Immediately stop typing if input is cleared
+                sendTypingStop(channelId);
+                if (typingTimeoutRef.current) {
+                  clearTimeout(typingTimeoutRef.current);
+                  typingTimeoutRef.current = null;
+                }
+              }
+            }}
             placeholder={isConnected ? 'Write a message...' : 'Sign in to send messages'}
             disabled={!isConnected || uploading}
           />
