@@ -64,6 +64,7 @@ export function useSocket(
   onMessageDeleted?: (event: MessageDeletedEvent) => void,
   onTypingUpdate?: (event: TypingUpdateEvent) => void,
   onPresenceUpdate?: (event: PresenceUpdateEvent) => void,
+  onReconnect?: () => void,
 ) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -72,6 +73,7 @@ export function useSocket(
   const onMessageDeletedRef = useRef(onMessageDeleted);
   const onTypingUpdateRef = useRef(onTypingUpdate);
   const onPresenceUpdateRef = useRef(onPresenceUpdate);
+  const onReconnectRef = useRef(onReconnect);
 
   // Keep the callback refs up to date
   useEffect(() => {
@@ -80,7 +82,8 @@ export function useSocket(
     onMessageDeletedRef.current = onMessageDeleted;
     onTypingUpdateRef.current = onTypingUpdate;
     onPresenceUpdateRef.current = onPresenceUpdate;
-  }, [onMessage, onMessageEdited, onMessageDeleted, onTypingUpdate, onPresenceUpdate]);
+    onReconnectRef.current = onReconnect;
+  }, [onMessage, onMessageEdited, onMessageDeleted, onTypingUpdate, onPresenceUpdate, onReconnect]);
 
   useEffect(() => {
     let mounted = true;
@@ -113,7 +116,13 @@ export function useSocket(
         socket.on('connect', () => {
           // eslint-disable-next-line no-console
           console.log('Socket connected');
-          if (mounted) setIsConnected(true);
+          if (mounted) {
+            setIsConnected(true);
+            // Notify component of reconnection
+            if (onReconnectRef.current) {
+              onReconnectRef.current();
+            }
+          }
         });
 
         socket.on('disconnect', (reason) => {

@@ -1,6 +1,7 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { useSession } from 'next-auth/react';
 
 type PresenceStatus = 'online' | 'offline' | 'away';
 
@@ -19,7 +20,31 @@ interface PresenceContextType {
 const PresenceContext = createContext<PresenceContextType | null>(null);
 
 export function PresenceProvider({ children }: { children: ReactNode }) {
-  const [presenceMap, setPresenceMap] = useState<Map<string, UserPresence>>(new Map());
+  const { data: session } = useSession();
+
+  // Initialize with current user as online if session exists
+  const [presenceMap, setPresenceMap] = useState<Map<string, UserPresence>>(() => {
+    const map = new Map();
+    // Will be properly initialized when session loads
+    return map;
+  });
+
+  // Update current user's presence when session loads
+  useEffect(() => {
+    const user = session?.user as { id?: string } | undefined;
+    const userId = user?.id;
+    if (userId && typeof userId === 'string') {
+      setPresenceMap((prev) => {
+        const next = new Map(prev);
+        // Initialize current user as online
+        next.set(userId, {
+          userId,
+          status: 'online',
+        });
+        return next;
+      });
+    }
+  }, [session?.user]);
 
   const updatePresence = (userId: string, status: PresenceStatus, timestamp?: string) => {
     setPresenceMap((prev) => {

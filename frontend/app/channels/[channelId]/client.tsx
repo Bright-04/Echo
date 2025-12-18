@@ -115,6 +115,22 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     [updatePresence],
   );
 
+  const joinChannelRef = useRef<((channelId: string) => void) | null>(null);
+
+  const handleReconnect = useCallback(() => {
+    console.log('[ClientChannel] Socket reconnected, clearing state and rejoining channel');
+    // Clear typing users on reconnect (they may have left)
+    setTypingUsers([]);
+    // Re-join current channel to ensure we receive messages
+    if (channelId && joinChannelRef.current) {
+      // Use setTimeout to ensure socket is fully ready
+      setTimeout(() => {
+        console.log('[ClientChannel] Rejoining channel:', channelId);
+        if (joinChannelRef.current) joinChannelRef.current(channelId);
+      }, 100);
+    }
+  }, [channelId]);
+
   const { joinChannel, sendMessage, sendTypingStart, sendTypingStop, isConnected } = useSocket(
     (msg) => {
       setMessages((prev) => [...prev, msg]);
@@ -123,7 +139,13 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     handleMessageDeleted,
     handleTypingUpdate,
     handlePresenceUpdate,
+    handleReconnect,
   );
+
+  // Update ref when joinChannel changes
+  useEffect(() => {
+    joinChannelRef.current = joinChannel;
+  }, [joinChannel]);
 
   const loadChannelData = useCallback(async () => {
     try {
