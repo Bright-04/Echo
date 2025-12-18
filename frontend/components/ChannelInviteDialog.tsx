@@ -22,16 +22,20 @@ import { Loader2, Copy, Check, Trash2, AlertCircle } from 'lucide-react';
 interface ChannelInviteDialogProps {
   channelId: string;
   channelName: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  isOpen: boolean;
+  onClose: () => void;
 }
 
 export function ChannelInviteDialog({
   channelId,
   channelName,
-  open,
-  onOpenChange,
+  isOpen,
+  onClose,
 }: ChannelInviteDialogProps) {
+  const open = isOpen;
+  const onOpenChange = (newOpen: boolean) => {
+    if (!newOpen) onClose();
+  };
   const [invites, setInvites] = useState<ChannelInvite[]>([]);
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
