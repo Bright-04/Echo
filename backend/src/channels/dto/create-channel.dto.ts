@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsOptional } from 'class-validator';
+import { IsNotEmpty, IsString, IsOptional, IsBoolean } from 'class-validator';
 
 export class CreateChannelDto {
   @IsString()
@@ -12,4 +12,8 @@ export class CreateChannelDto {
   @IsOptional()
   @IsString()
   type?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isPublic?: boolean;
 }

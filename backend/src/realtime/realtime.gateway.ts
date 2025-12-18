@@ -118,7 +118,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'channelId required' };
     }
 
-    // Verify user is member of the server this channel belongs to
+    // Verify user has access to this channel (including private channel check)
     try {
       const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
       const userId =
@@ -132,28 +132,38 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
       const channel = await this.prisma.channel.findUnique({
         where: { id: channelId },
-        select: { serverId: true },
+        select: {
+          serverId: true,
+          isPublic: true,
+          server: {
+            select: {
+              members: {
+                where: { userId },
+              },
+            },
+          },
+          members: {
+            where: { userId },
+          },
+        },
       });
 
       if (!channel) {
         return { ok: false, error: 'Channel not found' };
       }
 
-      const membership = await this.prisma.serverMember.findUnique({
-        where: {
-          userId_serverId: {
-            userId,
-            serverId: channel.serverId,
-          },
-        },
-      });
-
-      if (!membership) {
+      // Must be a server member
+      if (channel.server.members.length === 0) {
         return { ok: false, error: 'You are not a member of this server' };
       }
+
+      // If private channel, must be a channel member
+      if (!channel.isPublic && channel.members.length === 0) {
+        return { ok: false, error: 'You do not have access to this private channel' };
+      }
     } catch (err) {
-      this.logger.error('Error verifying channel membership:', err);
-      return { ok: false, error: 'Failed to verify membership' };
+      this.logger.error('Error verifying channel access:', err);
+      return { ok: false, error: 'Failed to verify channel access' };
     }
 
     const room = this.roomFor(channelId);
@@ -191,32 +201,42 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'Authentication required' };
     }
 
-    // Verify user is member of the server this channel belongs to
+    // Verify user has access to this channel (including private channel check)
     try {
       const channel = await this.prisma.channel.findUnique({
         where: { id: channelId },
-        select: { serverId: true },
+        select: {
+          serverId: true,
+          isPublic: true,
+          server: {
+            select: {
+              members: {
+                where: { userId: authorId },
+              },
+            },
+          },
+          members: {
+            where: { userId: authorId },
+          },
+        },
       });
 
       if (!channel) {
         return { ok: false, error: 'Channel not found' };
       }
 
-      const membership = await this.prisma.serverMember.findUnique({
-        where: {
-          userId_serverId: {
-            userId: authorId,
-            serverId: channel.serverId,
-          },
-        },
-      });
-
-      if (!membership) {
+      // Must be a server member
+      if (channel.server.members.length === 0) {
         return { ok: false, error: 'You are not a member of this server' };
       }
+
+      // If private channel, must be a channel member
+      if (!channel.isPublic && channel.members.length === 0) {
+        return { ok: false, error: 'You do not have access to this private channel' };
+      }
     } catch (err) {
-      this.logger.error('Error verifying channel membership for message send:', err);
-      return { ok: false, error: 'Failed to verify membership' };
+      this.logger.error('Error verifying channel access for message send:', err);
+      return { ok: false, error: 'Failed to verify channel access' };
     }
 
     const created = await this.messagesService.create({ channelId, content, authorId });
@@ -432,21 +452,32 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   private async verifyChannelAccess(userId: string, channelId: string): Promise<boolean> {
     const channel = await this.prisma.channel.findUnique({
       where: { id: channelId },
-      select: { serverId: true },
-    });
-
-    if (!channel) return false;
-
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: {
-          userId,
-          serverId: channel.serverId,
+      select: {
+        serverId: true,
+        isPublic: true,
+        server: {
+          select: {
+            members: {
+              where: { userId },
+            },
+          },
+        },
+        members: {
+          where: { userId },
         },
       },
     });
 
-    return !!membership;
+    if (!channel) return false;
+
+    // Must be a server member
+    if (channel.server.members.length === 0) return false;
+
+    // If public, server membership is enough
+    if (channel.isPublic) return true;
+
+    // If private, must be a channel member
+    return channel.members.length > 0;
   }
 
   private setTyping(channelId: string, userId: string, isTyping: boolean) {

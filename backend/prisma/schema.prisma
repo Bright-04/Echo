@@ -16,18 +16,20 @@ enum Role {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  email         String         @unique
-  username      String?        @unique
-  password      String?
-  name          String?
-  avatarUrl     String?
-  isAdmin       Boolean        @default(false)
-  createdAt     DateTime       @default(now())
-  ownedServers  Server[]       @relation("ServerOwner")
-  serverMembers ServerMember[]
-  invites       ServerInvite[]
-  messages      Message[]      @relation("MessageAuthor")
+  id             String          @id @default(cuid())
+  email          String          @unique
+  username       String?         @unique
+  password       String?
+  name           String?
+  avatarUrl      String?
+  isAdmin        Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  ownedServers   Server[]        @relation("ServerOwner")
+  serverMembers  ServerMember[]
+  serverInvites  ServerInvite[]  @relation("ServerInviteCreator")
+  channelMembers ChannelMember[]
+  channelInvites ChannelInvite[] @relation("ChannelInviteCreator")
+  messages       Message[]       @relation("MessageAuthor")
 }
 
 model Server {
@@ -68,21 +70,53 @@ model ServerInvite {
   createdAt   DateTime  @default(now())
 
   server    Server @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdBy User   @relation("ServerInviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
 
   @@map("server_invites")
 }
 
 model Channel {
-  id        String   @id @default(cuid())
+  id        String          @id @default(cuid())
   serverId  String
-  server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  server    Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
   name      String
-  type      String   @default("text")
-  createdAt DateTime @default(now())
+  type      String          @default("text")
+  isPublic  Boolean         @default(true)
+  createdAt DateTime        @default(now())
   messages  Message[]
+  members   ChannelMember[]
+  invites   ChannelInvite[]
 
   @@map("Channel")
+}
+
+model ChannelMember {
+  id        String   @id @default(cuid())
+  userId    String
+  channelId String
+  joinedAt  DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@map("channel_members")
+}
+
+model ChannelInvite {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  channelId String
+  createdBy String
+  expiresAt DateTime?
+  maxUses   Int?      @default(0)
+  uses      Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  creator User    @relation("ChannelInviteCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@map("channel_invites")
 }
 
 model Message {
