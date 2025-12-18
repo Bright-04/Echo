@@ -12,18 +12,24 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import type { Server } from '@/lib/types';
-import { ServerIcon, Users, Trash2 } from 'lucide-react';
+import { ServerIcon, Users, Trash2, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { deleteServer } from '@/lib/api/servers';
 
 interface ServerCardProps {
   server: Server;
   onDelete?: () => void;
+  onInvite?: (serverId: string, serverName: string) => void;
 }
 
-export function ServerCard({ server, onDelete }: ServerCardProps) {
+export function ServerCard({ server, onDelete, onInvite }: ServerCardProps) {
   const router = useRouter();
   const [deleting, setDeleting] = useState(false);
+
+  const handleInvite = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onInvite?.(server.id, server.name);
+  };
 
   const handleDelete = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -76,9 +82,20 @@ export function ServerCard({ server, onDelete }: ServerCardProps) {
       </CardContent>
 
       <CardFooter className="flex justify-between">
-        <Button variant="outline" size="sm" onClick={handleClick}>
-          View Channels
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={handleClick}>
+            View Channels
+          </Button>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handleInvite}
+            title="Invite people to this server"
+          >
+            <UserPlus className="h-4 w-4 mr-2" />
+            Invite
+          </Button>
+        </div>
         <Button
           variant="ghost"
           size="sm"

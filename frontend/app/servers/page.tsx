@@ -9,7 +9,8 @@ import type { Server } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { ServerCard } from '@/components/ServerCard';
 import { CreateServerDialog } from '@/components/CreateServerDialog';
-import { Loader2, Plus, ServerIcon, LogIn } from 'lucide-react';
+import { ServerInviteDialog } from '@/components/ServerInviteDialog';
+import { Loader2, Plus, ServerIcon, LogIn, UserPlus } from 'lucide-react';
 
 export default function ServersPage() {
   const { data: session, status } = useSession();
@@ -17,6 +18,9 @@ export default function ServersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
+  const [selectedServerId, setSelectedServerId] = useState<string>('');
+  const [selectedServerName, setSelectedServerName] = useState<string>('');
   const router = useRouter();
 
   const loadServers = async () => {
@@ -66,8 +70,30 @@ export default function ServersPage() {
   const handleServerCreated = (server: Server) => {
     setServers((prev) => [server, ...prev]);
     setCreateDialogOpen(false);
-    // Navigate to the server's first channel or server page
-    router.push(`/channels`);
+
+    // Show invite dialog after server creation (Discord-like UX)
+    toast.success('Server created!', {
+      description: 'Invite people to join your server',
+      action: {
+        label: 'Invite People',
+        onClick: () => {
+          setSelectedServerId(server.id);
+          setSelectedServerName(server.name);
+          setInviteDialogOpen(true);
+        },
+      },
+    });
+
+    // Navigate to channels after a short delay
+    setTimeout(() => {
+      router.push(`/channels`);
+    }, 1000);
+  };
+
+  const handleInviteClick = (serverId: string, serverName: string) => {
+    setSelectedServerId(serverId);
+    setSelectedServerName(serverName);
+    setInviteDialogOpen(true);
   };
 
   // Show unauthenticated state
@@ -148,13 +174,14 @@ export default function ServersPage() {
               Create your first server to start collaborating with your team, or join an existing
               server with an invite link.
             </p>
-            <div className="flex gap-4">
-              <Button onClick={() => setCreateDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
+            <div className="flex flex-col sm:flex-row gap-4">
+              <Button onClick={() => setCreateDialogOpen(true)} size="lg">
+                <Plus className="mr-2 h-5 w-5" />
                 Create Server
               </Button>
-              <Button variant="outline" onClick={() => router.push('/join')}>
-                Join Server
+              <Button variant="default" size="lg" onClick={() => router.push('/join')}>
+                <UserPlus className="mr-2 h-5 w-5" />
+                Join with Invite
               </Button>
             </div>
           </div>
@@ -164,7 +191,12 @@ export default function ServersPage() {
         {!loading && !error && servers.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {servers.map((server) => (
-              <ServerCard key={server.id} server={server} onDelete={loadServers} />
+              <ServerCard
+                key={server.id}
+                server={server}
+                onDelete={loadServers}
+                onInvite={handleInviteClick}
+              />
             ))}
           </div>
         )}
@@ -175,6 +207,16 @@ export default function ServersPage() {
           onOpenChange={setCreateDialogOpen}
           onServerCreated={handleServerCreated}
         />
+
+        {/* Server Invite Dialog */}
+        {selectedServerId && (
+          <ServerInviteDialog
+            serverId={selectedServerId}
+            serverName={selectedServerName}
+            isOpen={inviteDialogOpen}
+            onClose={() => setInviteDialogOpen(false)}
+          />
+        )}
       </div>
     </div>
   );
