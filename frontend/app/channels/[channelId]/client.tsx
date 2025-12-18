@@ -50,6 +50,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [attachments, setAttachments] = useState<AttachmentPreview[]>([]);
   const [uploading, setUploading] = useState(false);
   const [typingUsers, setTypingUsers] = useState<Array<{ userId: string; username: string }>>([]);
+  const [isTyping, setIsTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { updatePresence } = usePresence();
@@ -168,7 +169,20 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
   useEffect(() => {
     if (joinChannel) joinChannel(channelId);
-  }, [joinChannel, channelId]);
+
+    // Cleanup on unmount or channel change
+    return () => {
+      // Clear typing timeout
+      if (typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        typingTimeoutRef.current = null;
+      }
+      // Send typing:stop if switching channels
+      if (sendTypingStop) {
+        sendTypingStop(channelId);
+      }
+    };
+  }, [joinChannel, channelId, sendTypingStop]);
 
   useEffect(() => {
     // Use setTimeout to ensure DOM has updated
@@ -188,6 +202,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
       // Stop typing indicator
       if (sendTypingStop) sendTypingStop(channelId);
+      setIsTyping(false);
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current);
         typingTimeoutRef.current = null;
@@ -382,9 +397,14 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
             onChange={(e) => {
               setContent(e.target.value);
 
-              // Handle typing indicators
-              if (e.target.value.trim() && sendTypingStart) {
-                sendTypingStart(channelId);
+              // Handle typing indicators with debouncing
+              if (e.target.value.trim()) {
+                // Only send typing:start once
+                if (!isTyping && sendTypingStart) {
+                  const currentChannelId = channelId; // Capture in closure
+                  sendTypingStart(currentChannelId);
+                  setIsTyping(true);
+                }
 
                 // Clear previous timeout
                 if (typingTimeoutRef.current) {
@@ -393,11 +413,18 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
                 // Set new timeout to stop typing after 2 seconds of no input
                 typingTimeoutRef.current = setTimeout(() => {
-                  if (sendTypingStop) sendTypingStop(channelId);
+                  const currentChannelId = channelId; // Capture in closure
+                  if (sendTypingStop) {
+                    sendTypingStop(currentChannelId);
+                    setIsTyping(false);
+                  }
                 }, 2000);
-              } else if (!e.target.value.trim() && sendTypingStop) {
+              } else if (!e.target.value.trim()) {
                 // Immediately stop typing if input is cleared
-                sendTypingStop(channelId);
+                if (isTyping && sendTypingStop) {
+                  sendTypingStop(channelId);
+                  setIsTyping(false);
+                }
                 if (typingTimeoutRef.current) {
                   clearTimeout(typingTimeoutRef.current);
                   typingTimeoutRef.current = null;

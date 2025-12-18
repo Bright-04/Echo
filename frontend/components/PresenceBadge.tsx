@@ -12,7 +12,15 @@ interface PresenceBadgeProps {
 
 export function PresenceBadge({ userId, showText = false, className = '' }: PresenceBadgeProps) {
   const { getUserPresence } = usePresence();
-  const presence = getUserPresence(userId);
+
+  // Safe access with error handling
+  let presence: ReturnType<typeof getUserPresence>;
+  try {
+    presence = getUserPresence?.(userId);
+  } catch (error) {
+    console.error('Error getting presence for user:', userId, error);
+    presence = undefined;
+  }
 
   const status = presence?.status || 'offline';
 

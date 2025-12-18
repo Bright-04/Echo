@@ -26,15 +26,15 @@ export function TypingIndicator({ typingUsers }: TypingIndicatorProps) {
       <span>{getTypingText()}</span>
       <div className="flex gap-1">
         <span
-          className="inline-block w-1.5 h-1.5 bg-current rounded-full animate-bounce"
+          className="inline-block w-1.5 h-1.5 bg-current rounded-full animate-bounce motion-reduce:animate-none motion-reduce:opacity-60"
           style={{ animationDelay: '0ms' }}
         />
         <span
-          className="inline-block w-1.5 h-1.5 bg-current rounded-full animate-bounce"
+          className="inline-block w-1.5 h-1.5 bg-current rounded-full animate-bounce motion-reduce:animate-none motion-reduce:opacity-60"
           style={{ animationDelay: '150ms' }}
         />
         <span
-          className="inline-block w-1.5 h-1.5 bg-current rounded-full animate-bounce"
+          className="inline-block w-1.5 h-1.5 bg-current rounded-full animate-bounce motion-reduce:animate-none motion-reduce:opacity-60"
           style={{ animationDelay: '300ms' }}
         />
       </div>
