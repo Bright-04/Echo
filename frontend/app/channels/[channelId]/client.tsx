@@ -1,8 +1,19 @@
 'use client';
 
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { AlertCircle, Hash, Send, Paperclip, Loader2, Lock, UserPlus, Users } from 'lucide-react';
+import {
+  AlertCircle,
+  Hash,
+  Send,
+  Paperclip,
+  Loader2,
+  Lock,
+  UserPlus,
+  Users,
+  Settings,
+} from 'lucide-react';
 import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { useSocket } from '../../hooks/useSocket';
 import { usePresence } from '../../hooks/usePresence';
 import { ErrorAlert } from '@/components/ui/error-alert';
@@ -39,6 +50,7 @@ type Message = {
 type Channel = {
   id: string;
   name: string;
+  description?: string;
   serverId: string;
   type?: string;
   isPublic?: boolean;
@@ -75,6 +87,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [showMembersDialog, setShowMembersDialog] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const router = useRouter();
   const { updatePresence } = usePresence();
 
   // Debug: Log session structure
@@ -113,13 +126,27 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
   const handleTypingUpdate = useCallback(
     (event: { channelId: string; userId: string; username: string; isTyping: boolean }) => {
+      // Only log when typing STARTS to reduce spam
+      if (event.isTyping) {
+        console.log(
+          '[ClientChannel] User started typing:',
+          event.username,
+          'in channel',
+          event.channelId,
+        );
+      }
+
       // Only show typing for this channel and exclude current user
-      if (event.channelId !== channelId || event.userId === currentUserId) return;
+      if (event.channelId !== channelId || event.userId === currentUserId) {
+        return;
+      }
 
       setTypingUsers((prev) => {
         if (event.isTyping) {
           // Add user if not already in the list
-          if (prev.find((u) => u.userId === event.userId)) return prev;
+          if (prev.find((u) => u.userId === event.userId)) {
+            return prev;
+          }
           return [...prev, { userId: event.userId, username: event.username }];
         } else {
           // Remove user from the list
@@ -182,24 +209,34 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       ]);
 
       if (!channelRes.ok) {
-        const errorData = await channelRes.json().catch(() => ({ message: 'Channel not found' }));
         if (channelRes.status === 403) {
           throw new Error(
             'Access Denied: You do not have access to this private channel. Ask an admin for an invite.',
           );
         }
+        // Try to parse error, but handle empty responses gracefully
+        const text = await channelRes.text();
+        const errorData = text ? JSON.parse(text) : { message: 'Channel not found' };
         throw new Error(errorData.message || 'Channel not found');
       }
 
       if (!messagesRes.ok) {
-        const errorData = await messagesRes
-          .json()
-          .catch(() => ({ message: 'Failed to fetch messages' }));
+        // Try to parse error, but handle empty responses gracefully
+        const text = await messagesRes.text();
+        const errorData = text ? JSON.parse(text) : { message: 'Failed to fetch messages' };
         throw new Error(errorData.message || 'Failed to fetch messages');
       }
 
-      const channelData = await channelRes.json();
-      const messagesData = await messagesRes.json();
+      // Parse successful responses, handling empty responses gracefully
+      const channelText = await channelRes.text();
+      const channelData = channelText ? JSON.parse(channelText) : null;
+
+      const messagesText = await messagesRes.text();
+      const messagesData = messagesText ? JSON.parse(messagesText) : [];
+
+      if (!channelData) {
+        throw new Error('Channel data is empty');
+      }
 
       setChannel(channelData);
       setMessages(messagesData);
@@ -208,7 +245,8 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       if (channelData.serverId) {
         const membersRes = await authFetch(`${backend}/servers/${channelData.serverId}/members`);
         if (membersRes.ok) {
-          const membersData = await membersRes.json();
+          const membersText = await membersRes.text();
+          const membersData = membersText ? JSON.parse(membersText) : [];
           setServerMembers(membersData);
         }
       }
@@ -353,21 +391,30 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       {/* Header */}
       <div className="border-b p-4 bg-background">
         <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            {channel?.isPublic === false ? (
-              <Lock className="h-5 w-5 text-muted-foreground" />
-            ) : (
-              <Hash className="h-5 w-5 text-muted-foreground" />
-            )}
-            <h2 className="text-lg font-semibold">
-              {loading ? 'Loading...' : channel?.name || `Channel ${channelId}`}
-            </h2>
-            {channel?.isPublic === false && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium">
-                <Lock className="h-3 w-3" />
-                Private
-              </span>
-            )}
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              {channel?.isPublic === false ? (
+                <Lock className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+              ) : (
+                <Hash className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+              )}
+              <div className="flex-1 min-w-0">
+                <h2 className="text-lg font-semibold truncate">
+                  {loading ? 'Loading...' : channel?.name || `Channel ${channelId}`}
+                </h2>
+                {channel?.description && (
+                  <p className="text-sm text-muted-foreground truncate mt-0.5">
+                    {channel.description}
+                  </p>
+                )}
+              </div>
+              {channel?.isPublic === false && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium flex-shrink-0">
+                  <Lock className="h-3 w-3" />
+                  Private
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -393,6 +440,30 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
                   Invite Link
                 </Button>
               </>
+            )}
+
+            {/* Settings Button (admin/owner only) */}
+            {isAdmin && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => router.push(`/channels/${channelId}/settings`)}
+                title="Channel settings"
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
+            )}
+
+            {/* Settings Button (admin/owner only) */}
+            {isAdmin && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => router.push(`/channels/${channelId}/settings`)}
+                title="Channel settings"
+              >
+                <Settings className="h-4 w-4" />
+              </Button>
             )}
 
             {/* Toggle Member List */}
@@ -509,14 +580,14 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
                 className="flex-1 px-3 py-2 border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-ring"
                 value={content}
                 onChange={(e) => {
-                  setContent(e.target.value);
+                  const newValue = e.target.value;
+                  setContent(newValue);
 
-                  // Handle typing indicators with debouncing
-                  if (e.target.value.trim()) {
-                    // Only send typing:start once
+                  // Handle typing indicators
+                  if (newValue.trim()) {
+                    // Send typing:start on first keystroke
                     if (!isTyping && sendTypingStart) {
-                      const currentChannelId = channelId; // Capture in closure
-                      sendTypingStart(currentChannelId);
+                      sendTypingStart(channelId);
                       setIsTyping(true);
                     }
 
@@ -525,16 +596,16 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
                       clearTimeout(typingTimeoutRef.current);
                     }
 
-                    // Set new timeout to stop typing after 2 seconds of no input
+                    // Auto-stop typing after 3 seconds of no activity
+                    // The backend also has a 3s timeout, so they'll be in sync
                     typingTimeoutRef.current = setTimeout(() => {
-                      const currentChannelId = channelId; // Capture in closure
                       if (sendTypingStop) {
-                        sendTypingStop(currentChannelId);
+                        sendTypingStop(channelId);
                         setIsTyping(false);
                       }
-                    }, 2000);
-                  } else if (!e.target.value.trim()) {
-                    // Immediately stop typing if input is cleared
+                    }, 3000);
+                  } else {
+                    // Input cleared - stop typing immediately
                     if (isTyping && sendTypingStop) {
                       sendTypingStop(channelId);
                       setIsTyping(false);

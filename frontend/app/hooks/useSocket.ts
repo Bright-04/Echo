@@ -155,6 +155,10 @@ export function useSocket(
         });
 
         socket.on('typing:update', (event: TypingUpdateEvent) => {
+          console.log('[useSocket] Received typing:update:', {
+            ...event,
+            timestamp: new Date().toISOString(),
+          });
           if (mounted && onTypingUpdateRef.current) {
             onTypingUpdateRef.current(event);
           }

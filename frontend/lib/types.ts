@@ -11,6 +11,8 @@ export interface User {
 export interface Server {
   id: string;
   name: string;
+  description?: string;
+  iconUrl?: string;
   ownerId: string;
   createdAt: string;
   updatedAt: string;
@@ -19,6 +21,7 @@ export interface Server {
 export interface Channel {
   id: string;
   name: string;
+  description?: string;
   serverId: string;
   type?: string;
   isPublic?: boolean;

@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import type { Server } from '@/lib/types';
 import { ServerIcon, Users, Trash2, UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -61,9 +62,12 @@ export function ServerCard({ server, onDelete, onInvite }: ServerCardProps) {
       <CardHeader>
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-              <ServerIcon className="h-6 w-6 text-primary" />
-            </div>
+            <Avatar className="w-12 h-12 rounded-lg">
+              <AvatarImage src={server.iconUrl || undefined} alt={server.name} />
+              <AvatarFallback className="rounded-lg bg-primary/10">
+                <ServerIcon className="h-6 w-6 text-primary" />
+              </AvatarFallback>
+            </Avatar>
             <div>
               <CardTitle className="text-xl">{server.name}</CardTitle>
               <CardDescription className="mt-1">
@@ -75,6 +79,11 @@ export function ServerCard({ server, onDelete, onInvite }: ServerCardProps) {
       </CardHeader>
 
       <CardContent>
+        {server.description ? (
+          <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{server.description}</p>
+        ) : (
+          <p className="text-sm text-muted-foreground italic mb-3">No description</p>
+        )}
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Users className="h-4 w-4" />
           <span>Server</span>

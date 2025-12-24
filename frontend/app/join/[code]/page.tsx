@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { getInvite, joinServerViaInvite } from '@/lib/api/servers';
 import { joinChannelViaInvite } from '@/lib/api/channels';
 import type { ServerInvite, Channel } from '@/lib/types';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,

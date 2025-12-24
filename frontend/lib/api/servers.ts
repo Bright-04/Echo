@@ -178,7 +178,7 @@ export async function getServerInvites(serverId: string): Promise<ServerInvite[]
  * Get server members with user details
  */
 export async function getServerMembers(serverId: string): Promise<ServerMember[]> {
-  const response = await authFetch(`${API_BASE}/servers/${serverId}`);
+  const response = await authFetch(`${API_BASE}/servers/${serverId}/members`);
 
   if (!response.ok) {
     const error: ApiError = await response.json().catch(() => ({
@@ -188,6 +188,5 @@ export async function getServerMembers(serverId: string): Promise<ServerMember[]
     throw new Error(error.message);
   }
 
-  const server = await response.json();
-  return server.members || [];
+  return response.json();
 }

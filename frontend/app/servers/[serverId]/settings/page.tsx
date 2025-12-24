@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Settings, Users, Trash2, Save, ArrowLeft, Crown, Star } from 'lucide-react';
+import { Settings, Users, Trash2, Save, ArrowLeft, Crown, Star, Upload, Image } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,6 +34,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 type Server = {
   id: string;
   name: string;
+  description?: string;
+  iconUrl?: string;
   ownerId: string;
 };
 
@@ -62,9 +64,14 @@ export default function ServerSettingsPage() {
   const [server, setServer] = useState<Server | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [serverName, setServerName] = useState('');
+  const [serverDescription, setServerDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [kickMember, setKickMember] = useState<Member | null>(null);
+  const [iconFile, setIconFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
   const currentUserId = session?.user?.id;
@@ -72,6 +79,15 @@ export default function ServerSettingsPage() {
   useEffect(() => {
     loadData();
   }, [serverId]);
+
+  // Cleanup preview URL on unmount or when it changes
+  useEffect(() => {
+    return () => {
+      if (previewUrl && previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   const loadData = async () => {
     if (!serverId) return;
@@ -88,6 +104,8 @@ export default function ServerSettingsPage() {
       const serverData = await serverRes.json();
       setServer(serverData);
       setServerName(serverData.name);
+      setServerDescription(serverData.description || '');
+      setPreviewUrl(serverData.iconUrl || null);
 
       // Load members
       const membersRes = await authFetch(`${backend}/servers/${serverId}/members`);
@@ -114,14 +132,17 @@ export default function ServerSettingsPage() {
       const res = await authFetch(`${backend}/servers/${serverId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: serverName }),
+        body: JSON.stringify({
+          name: serverName,
+          description: serverDescription || null,
+        }),
       });
 
       if (!res.ok) {
         throw new Error('Failed to update server');
       }
 
-      toast.success('Server name updated');
+      toast.success('Server updated');
       await loadData();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to update server');
@@ -144,6 +165,60 @@ export default function ServerSettingsPage() {
       router.push('/servers');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to delete server');
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select an image file');
+      return;
+    }
+
+    // Validate file size (5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image must be less than 5MB');
+      return;
+    }
+
+    setIconFile(file);
+
+    // Revoke old preview URL if it's a blob
+    if (previewUrl && previewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrl);
+    }
+
+    setPreviewUrl(url);
+  };
+
+  const handleIconUpload = async () => {
+    if (!iconFile) return;
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', iconFile);
+
+      const res = await authFetch(`${backend}/servers/${serverId}/icon`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to upload icon');
+      }
+
+      await res.json();
+      toast.success('Server icon updated');
+      setIconFile(null);
+      await loadData();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to upload icon');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -253,11 +328,69 @@ export default function ServerSettingsPage() {
         </div>
       </div>
 
-      {/* Server Name */}
+      {/* Server Icon */}
       <Card>
         <CardHeader>
-          <CardTitle>Server Name</CardTitle>
-          <CardDescription>Change the name of your server</CardDescription>
+          <CardTitle>Server Icon</CardTitle>
+          <CardDescription>Upload a custom icon for your server</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center gap-6">
+            <Avatar className="h-24 w-24">
+              <AvatarImage src={previewUrl || undefined} />
+              <AvatarFallback>
+                <Image className="h-12 w-12" />
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 space-y-2">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              <Button
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={!isOwner && !isAdmin}
+              >
+                <Upload className="h-4 w-4 mr-2" />
+                Choose Image
+              </Button>
+              {iconFile && (
+                <div className="flex gap-2">
+                  <Button onClick={handleIconUpload} disabled={uploading} size="sm">
+                    {uploading ? 'Uploading...' : 'Upload Icon'}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      if (previewUrl && previewUrl.startsWith('blob:')) {
+                        URL.revokeObjectURL(previewUrl);
+                      }
+                      setIconFile(null);
+                      setPreviewUrl(server?.iconUrl || null);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Recommended: Square image, at least 512x512px, max 5MB
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Server Details */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Server Details</CardTitle>
+          <CardDescription>Customize your server&apos;s information</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -269,6 +402,21 @@ export default function ServerSettingsPage() {
               placeholder="Enter server name"
               disabled={!isOwner && !isAdmin}
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="serverDescription">Description (Optional)</Label>
+            <textarea
+              id="serverDescription"
+              value={serverDescription}
+              onChange={(e) => setServerDescription(e.target.value)}
+              placeholder="What's this server about?"
+              disabled={!isOwner && !isAdmin}
+              className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              maxLength={500}
+            />
+            <p className="text-xs text-muted-foreground">
+              {serverDescription.length}/500 characters
+            </p>
           </div>
           <Button onClick={handleSaveServerName} disabled={saving || (!isOwner && !isAdmin)}>
             <Save className="h-4 w-4 mr-2" />

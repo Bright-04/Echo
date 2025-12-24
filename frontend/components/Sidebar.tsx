@@ -6,6 +6,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Plus, ServerIcon, Hash, User, LogOut, Lock, UserPlus } from 'lucide-react';
 import { authFetch } from '@/lib/apiClient';
 import { CreateChannelDialog } from './CreateChannelDialog';
@@ -13,7 +14,7 @@ import { ServerInviteDialog } from './ServerInviteDialog';
 import { PresenceBadge } from './PresenceBadge';
 import type { Channel } from '@/lib/types';
 
-type Server = { id: string; name: string };
+type Server = { id: string; name: string; iconUrl?: string };
 
 export default function Sidebar() {
   const router = useRouter();
@@ -259,7 +260,12 @@ export default function Sidebar() {
                     }`}
                     onClick={() => router.push(`/servers/${s.id}`)}
                   >
-                    <ServerIcon className="h-4 w-4" />
+                    <Avatar className="h-6 w-6 rounded-md">
+                      <AvatarImage src={s.iconUrl || undefined} alt={s.name} />
+                      <AvatarFallback className="rounded-md bg-primary/10">
+                        <ServerIcon className="h-3 w-3 text-primary" />
+                      </AvatarFallback>
+                    </Avatar>
                     <span>{s.name}</span>
                   </div>
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">

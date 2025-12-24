@@ -101,9 +101,24 @@ export function InviteMembersDialog({
             </div>
           ) : availableMembers.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
-              {channelMemberIds.size === serverMembers.length
-                ? 'All server members are already in this channel'
-                : 'No available members to add'}
+              {serverMembers.length === 0 ? (
+                <>
+                  <p>No server members found.</p>
+                  <p className="mt-1 text-xs">
+                    Server members must be added first before they can join private channels.
+                  </p>
+                </>
+              ) : channelMemberIds.size === serverMembers.length ? (
+                'All server members are already in this channel'
+              ) : (
+                <>
+                  <p>No available members to add</p>
+                  <p className="mt-1 text-xs">
+                    {channelMemberIds.size} of {serverMembers.length} server members already in
+                    channel
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <div className="max-h-[400px] space-y-2 overflow-y-auto">

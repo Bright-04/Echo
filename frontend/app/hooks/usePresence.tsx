@@ -36,11 +36,14 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     if (userId && typeof userId === 'string') {
       setPresenceMap((prev) => {
         const next = new Map(prev);
-        // Initialize current user as online
-        next.set(userId, {
-          userId,
-          status: 'online',
-        });
+        // Only set to online if not already set or if offline
+        const existing = next.get(userId);
+        if (!existing || existing.status === 'offline') {
+          next.set(userId, {
+            userId,
+            status: 'online',
+          });
+        }
         return next;
       });
     }

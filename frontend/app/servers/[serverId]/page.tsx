@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getServerById } from '@/lib/api/servers';
 import { getChannelsByServer } from '@/lib/api/channels';
 import type { Server, Channel } from '@/lib/types';
-import { Button } from '@/components/ui/Button';
+import { Button } from '@/components/ui/button';
 import { CreateChannelDialog } from '@/components/CreateChannelDialog';
 import { Loader2, Plus, Hash, AlertCircle, ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
