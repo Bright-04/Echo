@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateChannelDto } from './dto/create-channel.dto';
+import { UpdateChannelDto } from './dto/update-channel.dto';
 import { CreateChannelInviteDto } from './dto/create-channel-invite.dto';
 import { randomBytes } from 'crypto';
 
@@ -74,6 +75,13 @@ export class ChannelsService {
 
   async deleteById(id: string) {
     return this.prisma.channel.delete({ where: { id } });
+  }
+
+  async update(id: string, data: UpdateChannelDto) {
+    return this.prisma.channel.update({
+      where: { id },
+      data,
+    });
   }
 
   // ==================== Channel Access Control ====================

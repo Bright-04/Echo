@@ -12,12 +12,14 @@ import {
   Req,
   ForbiddenException,
   BadRequestException,
+  Patch,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { ChannelsService } from './channels.service';
 import { CreateChannelDto } from './dto/create-channel.dto';
+import { UpdateChannelDto } from './dto/update-channel.dto';
 import { CreateChannelInviteDto } from './dto/create-channel-invite.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
@@ -92,6 +94,15 @@ export class ChannelsController {
 
     // RolesGuard already verified membership and permissions
     await this.channelsService.deleteById(id);
+  }
+
+  @Patch(':id')
+  @UseGuards(RolesGuard)
+  @Roles('owner', 'admin')
+  async update(@Param('id') id: string, @Body() dto: UpdateChannelDto) {
+    const channel = await this.channelsService.findById(id);
+    if (!channel) throw new NotFoundException('Channel not found');
+    return this.channelsService.update(id, dto);
   }
 
   // ==================== Channel Invites ====================

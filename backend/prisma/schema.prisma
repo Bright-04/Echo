@@ -35,6 +35,8 @@ model User {
 model Server {
   id            String         @id @default(cuid())
   name          String
+  description   String?
+  iconUrl       String?
   ownerId       String
   owner         User           @relation("ServerOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   createdAt     DateTime       @default(now())
@@ -76,16 +78,17 @@ model ServerInvite {
 }
 
 model Channel {
-  id        String          @id @default(cuid())
-  serverId  String
-  server    Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  name      String
-  type      String          @default("text")
-  isPublic  Boolean         @default(true)
-  createdAt DateTime        @default(now())
-  messages  Message[]
-  members   ChannelMember[]
-  invites   ChannelInvite[]
+  id          String          @id @default(cuid())
+  serverId    String
+  server      Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  type        String          @default("text")
+  isPublic    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  messages    Message[]
+  members     ChannelMember[]
+  invites     ChannelInvite[]
 
   @@map("Channel")
 }

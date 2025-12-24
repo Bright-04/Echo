@@ -11,7 +11,10 @@ import {
   Req,
   Patch,
   BadRequestException,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { Roles } from '../common/decorators/roles.decorator';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -20,11 +23,15 @@ import { CreateServerDto } from './dto/create-server.dto';
 import { UpdateServerDto } from './dto/update-server.dto';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 import { Role } from '@prisma/client';
+import { StorageService } from '../storage/storage.service';
 
 @Controller('servers')
 @UseGuards(AuthGuard('jwt'))
 export class ServersController {
-  constructor(private serversService: ServersService) {}
+  constructor(
+    private serversService: ServersService,
+    private storageService: StorageService,
+  ) {}
 
   @Post()
   async create(@Body() body: CreateServerDto, @Req() req: { user: JwtUser }) {
@@ -72,6 +79,43 @@ export class ServersController {
     const server = await this.serversService.findById(id);
     if (!server) throw new NotFoundException('Server not found');
     return this.serversService.update(id, dto);
+  }
+
+  @Post(':id/icon')
+  @UseGuards(RolesGuard)
+  @Roles('owner', 'admin')
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadIcon(@Param('id') serverId: string, @UploadedFile() file: Express.Multer.File) {
+    const server = await this.serversService.findById(serverId);
+    if (!server) throw new NotFoundException('Server not found');
+
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
+
+    // Upload to storage
+    const result = await this.storageService.uploadFile(
+      file,
+      'server-icons',
+      this.storageService.getAvatarValidation(), // Same validation as avatars
+    );
+
+    // Delete old icon if exists
+    if (server.iconUrl) {
+      try {
+        const oldPath = server.iconUrl.split('/').slice(-2).join('/');
+        await this.storageService.deleteFile(oldPath);
+      } catch (error) {
+        // Ignore errors when deleting old icon
+      }
+    }
+
+    // Update server's iconUrl
+    const updated = await this.serversService.update(serverId, {
+      iconUrl: result.url,
+    });
+
+    return updated;
   }
 
   @Delete(':id/members/:userId')

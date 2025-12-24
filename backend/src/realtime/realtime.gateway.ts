@@ -84,27 +84,53 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     const userId = this.extractUserId(jwt);
     if (userId) {
       this.setPresence(userId, 'online');
+
+      // Send current presence state of all online users to the newly connected client
+      // This ensures the client knows about users who were already online
+      setTimeout(() => {
+        this.presenceMap.forEach((status, onlineUserId) => {
+          if (status === 'online' || status === 'away') {
+            client.emit('presence:update', {
+              userId: onlineUserId,
+              status,
+              timestamp: new Date().toISOString(),
+            });
+          }
+        });
+      }, 100); // Small delay to ensure client is ready
     }
   }
 
   handleDisconnect(client: Socket) {
     this.logger.debug(`Client disconnected: ${client.id}`);
 
-    // Set user as offline
+    // Set user as offline (with small delay to handle reconnects)
     const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
     const userId = this.extractUserId(jwt);
     if (userId) {
-      this.setPresence(userId, 'offline');
+      // Delay presence update to handle quick reconnects
+      setTimeout(() => {
+        // Check if user reconnected in the meantime
+        const stillDisconnected = !Array.from(this.server.sockets.sockets.values()).some(
+          (s) => this.extractUserId(s.data?.jwt) === userId,
+        );
+        if (stillDisconnected) {
+          this.setPresence(userId, 'offline');
 
-      // Clear any typing indicators for this user
-      this.typingUsers.forEach((users, channelId) => {
-        if (users.has(userId)) {
-          const timeout = users.get(userId);
-          if (timeout) clearTimeout(timeout);
-          users.delete(userId);
-          this.emitTypingUpdate(channelId, userId, false);
+          // Clear any typing indicators for this user
+          this.typingUsers.forEach((users, channelId) => {
+            if (users.has(userId)) {
+              const timeout = users.get(userId);
+              if (timeout) clearTimeout(timeout);
+              users.delete(userId);
+              // Only emit if not reconnected
+              if (stillDisconnected) {
+                this.emitTypingUpdate(channelId, userId, false);
+              }
+            }
+          });
         }
-      });
+      }, 1000); // 1 second delay
     }
   }
 
@@ -390,10 +416,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'Authentication required' };
     }
 
+    this.logger.debug(`[typing:start] User ${userId} in channel ${channelId}`);
+
     // Verify user is member of the channel
     try {
       const hasAccess = await this.verifyChannelAccess(userId, channelId);
       if (!hasAccess) {
+        this.logger.warn(`[typing:start] User ${userId} has no access to channel ${channelId}`);
         return { ok: false, error: 'Access denied' };
       }
     } catch (err) {
@@ -517,10 +546,17 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     try {
       const user = await this.usersService.findById(userId);
       const room = this.roomFor(channelId);
+      const displayName = user?.name || user?.username || user?.email?.split('@')[0] || 'Unknown';
+
+      // Log both start and stop for debugging
+      this.logger.debug(
+        `[emitTypingUpdate] ${displayName} (${userId}) ${isTyping ? 'started' : 'stopped'} typing in ${channelId}`,
+      );
+
       this.server.to(room).emit('typing:update', {
         channelId,
         userId,
-        username: user?.username || 'Unknown',
+        username: displayName,
         isTyping,
       });
     } catch (err) {
