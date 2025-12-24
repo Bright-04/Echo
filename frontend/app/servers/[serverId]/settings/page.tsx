@@ -191,7 +191,8 @@ export default function ServerSettingsPage() {
       URL.revokeObjectURL(previewUrl);
     }
 
-    setPreviewUrl(url);
+    const fileUrl = URL.createObjectURL(file);
+    setPreviewUrl(fileUrl);
   };
 
   const handleIconUpload = async () => {

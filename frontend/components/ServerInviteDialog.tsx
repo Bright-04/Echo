@@ -155,7 +155,7 @@ export function ServerInviteDialog({
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-mono font-semibold truncate">{invite.code}</p>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Uses: {invite.uses}/{invite.maxUses || '∞'}
+                        Uses: {invite.usesCount}/{invite.maxUses || '∞'}
                         {invite.expiresAt &&
                           ` • Expires: ${new Date(invite.expiresAt).toLocaleDateString()}`}
                       </p>

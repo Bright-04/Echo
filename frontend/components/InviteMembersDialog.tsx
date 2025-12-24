@@ -136,15 +136,15 @@ export function InviteMembersDialog({
                       <Avatar className="h-8 w-8">
                         <AvatarImage
                           src={user?.avatarUrl}
-                          alt={user?.name || user?.username || 'User'}
+                          alt={user?.name || user?.email || 'User'}
                         />
                         <AvatarFallback>
-                          {(user?.name || user?.username || 'U').substring(0, 2).toUpperCase()}
+                          {(user?.name || user?.email || 'U').substring(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex flex-col">
                         <span className="font-medium">
-                          {user?.name || user?.username || 'Unknown User'}
+                          {user?.name || user?.email || 'Unknown User'}
                         </span>
                         <span className="text-xs text-muted-foreground">{user?.email}</span>
                       </div>
