@@ -7,8 +7,9 @@ import { getChannelsByServer } from '@/lib/api/channels';
 import type { Server, Channel } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { CreateChannelDialog } from '@/components/CreateChannelDialog';
-import { Loader2, Plus, Hash, AlertCircle, ArrowLeft } from 'lucide-react';
+import { Loader2, Plus, Hash, AlertCircle, ArrowLeft, ServerIcon } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export default function ServerDetailPage() {
   const params = useParams();
@@ -121,9 +122,23 @@ export default function ServerDetailPage() {
             Back to Servers
           </Button>
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-4xl font-bold text-foreground mb-2">{server.name}</h1>
-              <p className="text-muted-foreground">Manage channels and settings for your server</p>
+            <div className="flex items-start gap-3">
+              <Avatar className="h-10 w-10 rounded-md mt-1">
+                <AvatarImage src={server.iconUrl || undefined} alt={server.name} />
+                <AvatarFallback className="rounded-md bg-primary/10">
+                  <ServerIcon className="h-5 w-5 text-primary" />
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <h1 className="text-4xl font-bold text-foreground mb-2">{server.name}</h1>
+                {server.description ? (
+                  <p className="text-muted-foreground max-w-2xl">{server.description}</p>
+                ) : (
+                  <p className="text-muted-foreground">
+                    Manage channels and settings for your server
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>
