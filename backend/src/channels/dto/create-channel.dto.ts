@@ -11,9 +11,21 @@ export class CreateChannelDto {
 
   @IsOptional()
   @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsString()
   type?: string;
 
   @IsOptional()
   @IsBoolean()
   isPublic?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  voiceEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  videoEnabled?: boolean;
 }

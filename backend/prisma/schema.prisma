@@ -78,17 +78,19 @@ model ServerInvite {
 }
 
 model Channel {
-  id          String          @id @default(cuid())
-  serverId    String
-  server      Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  type        String          @default("text")
-  isPublic    Boolean         @default(true)
-  createdAt   DateTime        @default(now())
-  messages    Message[]
-  members     ChannelMember[]
-  invites     ChannelInvite[]
+  id              String          @id @default(cuid())
+  serverId        String
+  server          Server          @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  type            String          @default("text")
+  isPublic        Boolean         @default(true)
+  voiceEnabled    Boolean         @default(false)
+  videoEnabled    Boolean         @default(false)
+  createdAt       DateTime        @default(now())
+  messages        Message[]
+  members         ChannelMember[]
+  invites         ChannelInvite[]
 
   @@map("Channel")
 }

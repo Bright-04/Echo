@@ -24,6 +24,7 @@ services:
       - NEXTAUTH_SECRET=${NEXTAUTH_SECRET}
       - DATABASE_URL=postgresql://echo:echo@db:5432/echo?schema=public
       - USE_LOCAL_STORAGE=${USE_LOCAL_STORAGE}
+      - FRONTEND_URL=http://localhost:3000
     volumes:
       - ../backend:/app
       - backend_node_modules:/app/node_modules

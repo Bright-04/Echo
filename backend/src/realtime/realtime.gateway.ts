@@ -10,6 +10,18 @@
  * - server -> client: `typing:update` { channelId, userId, username, isTyping }
  * - server -> client: `presence:update` { userId, status } - status: online|offline|away
  *
+ * Voice/Video WebRTC events:
+ * - client -> server: `voice:join` { channelId }
+ * - client -> server: `voice:leave` { channelId }
+ * - server -> client: `voice:user-joined` { channelId, userId, username }
+ * - server -> client: `voice:user-left` { channelId, userId }
+ * - client -> server: `voice:offer` { channelId, targetUserId, offer }
+ * - server -> client: `voice:offer` { channelId, fromUserId, offer }
+ * - client -> server: `voice:answer` { channelId, targetUserId, answer }
+ * - server -> client: `voice:answer` { channelId, fromUserId, answer }
+ * - client -> server: `voice:ice-candidate` { channelId, targetUserId, candidate }
+ * - server -> client: `voice:ice-candidate` { channelId, fromUserId, candidate }
+ *
  * Auth:
  * - Requires JWT signed with NEXTAUTH_SECRET provided via one of:
  *   - `Authorization: Bearer <token>` header
@@ -39,7 +51,12 @@ type JwtUserPayload = {
   user?: { id?: string; email?: string | null; name?: string | null };
 };
 
-@WebSocketGateway({ cors: true })
+@WebSocketGateway({
+  cors: {
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    credentials: true,
+  },
+})
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server!: Server;
@@ -52,6 +69,9 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
   // Typing indicator tracking (channelId -> Set<userId>)
   private typingUsers = new Map<string, Map<string, NodeJS.Timeout>>();
+
+  // Voice channel tracking (channelId -> Set<userId>)
+  private voiceChannelUsers = new Map<string, Set<string>>();
 
   constructor(
     private authService: AuthService,
@@ -593,5 +613,236 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   getTypingUsers(channelId: string): string[] {
     const channelTyping = this.typingUsers.get(channelId);
     return channelTyping ? Array.from(channelTyping.keys()) : [];
+  }
+
+  // ==================== Voice/Video WebRTC Signaling ====================
+
+  @SubscribeMessage('voice:join')
+  async handleVoiceJoin(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { channelId?: string },
+  ) {
+    const channelId: string | undefined = body?.channelId;
+    if (!channelId || typeof channelId !== 'string') {
+      return { ok: false, error: 'channelId required' };
+    }
+
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId = this.extractUserId(jwt);
+    if (!userId) {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    // Verify channel exists and is a voice/video channel
+    try {
+      const channel = await this.prisma.channel.findUnique({
+        where: { id: channelId },
+        select: { type: true },
+      });
+
+      if (!channel) {
+        return { ok: false, error: 'Channel not found' };
+      }
+
+      if (channel.type !== 'voice' && channel.type !== 'video') {
+        return { ok: false, error: 'Not a voice/video channel' };
+      }
+
+      const hasAccess = await this.verifyChannelAccess(userId, channelId);
+      if (!hasAccess) {
+        return { ok: false, error: 'Access denied' };
+      }
+    } catch (err) {
+      this.logger.error('Error verifying voice channel access:', err);
+      return { ok: false, error: 'Failed to verify access' };
+    }
+
+    // Add user to voice channel
+    if (!this.voiceChannelUsers.has(channelId)) {
+      this.voiceChannelUsers.set(channelId, new Set());
+    }
+    const channelUsers = this.voiceChannelUsers.get(channelId)!;
+    channelUsers.add(userId);
+
+    // Join the Socket.IO room
+    const room = this.roomFor(channelId);
+    await client.join(room);
+
+    // Get username
+    const user = await this.usersService.findById(userId);
+    const username = user?.name || user?.username || user?.email?.split('@')[0] || 'Unknown';
+
+    // Notify others in the voice channel
+    client.to(room).emit('voice:user-joined', {
+      channelId,
+      userId,
+      username,
+    });
+
+    this.logger.log(`User ${userId} (${username}) joined voice channel ${channelId}`);
+
+    // Return list of users already in the channel
+    const existingUsers = await Promise.all(
+      Array.from(channelUsers)
+        .filter((id) => id !== userId)
+        .map(async (id) => {
+          const u = await this.usersService.findById(id);
+          return {
+            userId: id,
+            username: u?.name || u?.username || u?.email?.split('@')[0] || 'Unknown',
+          };
+        }),
+    );
+
+    return { ok: true, users: existingUsers };
+  }
+
+  @SubscribeMessage('voice:leave')
+  async handleVoiceLeave(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { channelId?: string },
+  ) {
+    const channelId: string | undefined = body?.channelId;
+    if (!channelId || typeof channelId !== 'string') {
+      return { ok: false, error: 'channelId required' };
+    }
+
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const userId = this.extractUserId(jwt);
+    if (!userId) {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    // Remove user from voice channel
+    const channelUsers = this.voiceChannelUsers.get(channelId);
+    if (channelUsers) {
+      channelUsers.delete(userId);
+      if (channelUsers.size === 0) {
+        this.voiceChannelUsers.delete(channelId);
+      }
+    }
+
+    // Notify others in the voice channel
+    const room = this.roomFor(channelId);
+    this.server.to(room).emit('voice:user-left', {
+      channelId,
+      userId,
+    });
+
+    this.logger.log(`User ${userId} left voice channel ${channelId}`);
+    return { ok: true };
+  }
+
+  @SubscribeMessage('voice:offer')
+  async handleVoiceOffer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { channelId?: string; targetUserId?: string; offer?: unknown },
+  ) {
+    const { channelId, targetUserId, offer } = body;
+    if (!channelId || !targetUserId || !offer) {
+      return { ok: false, error: 'channelId, targetUserId, and offer required' };
+    }
+
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const fromUserId = this.extractUserId(jwt);
+    if (!fromUserId) {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    // Forward offer to target user
+    const targetSockets = Array.from(this.server.sockets.sockets.values()).filter(
+      (s) => this.extractUserId(s.data?.jwt) === targetUserId,
+    );
+
+    targetSockets.forEach((socket) => {
+      socket.emit('voice:offer', {
+        channelId,
+        fromUserId,
+        offer,
+      });
+    });
+
+    this.logger.debug(
+      `Forwarded WebRTC offer from ${fromUserId} to ${targetUserId} in channel ${channelId}`,
+    );
+    return { ok: true };
+  }
+
+  @SubscribeMessage('voice:answer')
+  async handleVoiceAnswer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { channelId?: string; targetUserId?: string; answer?: unknown },
+  ) {
+    const { channelId, targetUserId, answer } = body;
+    if (!channelId || !targetUserId || !answer) {
+      return { ok: false, error: 'channelId, targetUserId, and answer required' };
+    }
+
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const fromUserId = this.extractUserId(jwt);
+    if (!fromUserId) {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    // Forward answer to target user
+    const targetSockets = Array.from(this.server.sockets.sockets.values()).filter(
+      (s) => this.extractUserId(s.data?.jwt) === targetUserId,
+    );
+
+    targetSockets.forEach((socket) => {
+      socket.emit('voice:answer', {
+        channelId,
+        fromUserId,
+        answer,
+      });
+    });
+
+    this.logger.debug(
+      `Forwarded WebRTC answer from ${fromUserId} to ${targetUserId} in channel ${channelId}`,
+    );
+    return { ok: true };
+  }
+
+  @SubscribeMessage('voice:ice-candidate')
+  async handleVoiceIceCandidate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: { channelId?: string; targetUserId?: string; candidate?: unknown },
+  ) {
+    const { channelId, targetUserId, candidate } = body;
+    if (!channelId || !targetUserId || !candidate) {
+      return { ok: false, error: 'channelId, targetUserId, and candidate required' };
+    }
+
+    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
+    const fromUserId = this.extractUserId(jwt);
+    if (!fromUserId) {
+      return { ok: false, error: 'Authentication required' };
+    }
+
+    // Forward ICE candidate to target user
+    const targetSockets = Array.from(this.server.sockets.sockets.values()).filter(
+      (s) => this.extractUserId(s.data?.jwt) === targetUserId,
+    );
+
+    targetSockets.forEach((socket) => {
+      socket.emit('voice:ice-candidate', {
+        channelId,
+        fromUserId,
+        candidate,
+      });
+    });
+
+    this.logger.debug(
+      `Forwarded ICE candidate from ${fromUserId} to ${targetUserId} in channel ${channelId}`,
+    );
+    return { ok: true };
+  }
+
+  /**
+   * Get all users currently in a voice channel
+   */
+  getVoiceChannelUsers(channelId: string): string[] {
+    const channelUsers = this.voiceChannelUsers.get(channelId);
+    return channelUsers ? Array.from(channelUsers) : [];
   }
 }

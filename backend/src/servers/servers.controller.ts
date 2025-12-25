@@ -129,7 +129,9 @@ export class ServersController {
     try {
       await this.serversService.removeMember(serverId, userId);
     } catch (error) {
-      throw new BadRequestException(error.message);
+      throw new BadRequestException(
+        error instanceof Error ? error.message : 'Failed to remove member',
+      );
     }
   }
 
@@ -147,7 +149,9 @@ export class ServersController {
     try {
       return await this.serversService.updateMemberRole(serverId, userId, dto.role);
     } catch (error) {
-      throw new BadRequestException(error.message);
+      throw new BadRequestException(
+        error instanceof Error ? error.message : 'Failed to update member role',
+      );
     }
   }
 }

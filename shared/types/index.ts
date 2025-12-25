@@ -22,7 +22,11 @@ export interface Channel {
   id: string;
   name: string;
   serverId: string;
-  type: 'text' | 'voice' | 'video';
+  type: 'text';
+  isPublic?: boolean;
+  description?: string;
+  voiceEnabled?: boolean;
+  videoEnabled?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

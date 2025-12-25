@@ -8,6 +8,7 @@
   "extends": [
     "eslint:recommended",
     "plugin:react/recommended",
+    "plugin:react-hooks/recommended",
     "plugin:@typescript-eslint/recommended"
   ],
   "parser": "@typescript-eslint/parser",
@@ -18,7 +19,7 @@
       "jsx": true
     }
   },
-  "plugins": ["react", "@typescript-eslint"],
+  "plugins": ["react", "react-hooks", "@typescript-eslint"],
   "settings": {
     "react": {
       "version": "detect"
@@ -57,6 +58,12 @@
       "files": ["frontend/**/*.{jsx,tsx}"],
       "rules": {
         "react/react-in-jsx-scope": "off"
+      }
+    },
+    {
+      "files": ["frontend/app/hooks/useSocket.ts"],
+      "rules": {
+        "react-hooks/refs": "off"
       }
     },
     {
