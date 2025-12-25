@@ -30,8 +30,10 @@ export function CreateChannelDialog({
   onChannelCreated,
 }: CreateChannelDialogProps) {
   const [name, setName] = useState('');
-  const [type, setType] = useState('text');
+  const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [videoEnabled, setVideoEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,10 +47,20 @@ export function CreateChannelDialog({
     try {
       setLoading(true);
       setError(null);
-      const channel = await createChannel(serverId, name.trim(), type, isPublic);
+      const channel = await createChannel(
+        serverId,
+        name.trim(),
+        'text',
+        isPublic,
+        description.trim() || undefined,
+        voiceEnabled,
+        videoEnabled,
+      );
       setName('');
-      setType('text');
+      setDescription('');
       setIsPublic(true);
+      setVoiceEnabled(false);
+      setVideoEnabled(false);
       onChannelCreated?.(channel);
       onOpenChange(false);
 
@@ -68,8 +80,10 @@ export function CreateChannelDialog({
       onOpenChange(newOpen);
       if (!newOpen) {
         setName('');
-        setType('text');
+        setDescription('');
         setIsPublic(true);
+        setVoiceEnabled(false);
+        setVideoEnabled(false);
         setError(null);
       }
     }
@@ -81,7 +95,7 @@ export function CreateChannelDialog({
         <DialogHeader>
           <DialogTitle>Create Channel</DialogTitle>
           <DialogDescription>
-            Add a new channel to your server. Give it a name and choose the type.
+            Add a new channel to your server. You can enable voice/video features anytime.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -98,22 +112,77 @@ export function CreateChannelDialog({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="type">Channel type</Label>
-              <select
-                id="type"
-                value={type}
-                onChange={(e) => setType(e.target.value)}
+              <Label htmlFor="description">Description (Optional)</Label>
+              <textarea
+                id="description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="What's this channel for?"
                 disabled={loading}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="text">Text</option>
-                <option value="voice">Voice</option>
-              </select>
+                className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                maxLength={500}
+              />
+              <p className="text-xs text-muted-foreground">{description.length}/500 characters</p>
             </div>
-            <div className="flex items-center justify-between">
+            <div className="grid gap-3">
+              <Label>Channel features</Label>
+              <div className="flex items-center justify-between rounded-lg border border-input p-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="voiceEnabled" className="font-normal cursor-pointer">
+                    Voice chat
+                  </Label>
+                  <p className="text-xs text-muted-foreground">Allow members to join voice calls</p>
+                </div>
+                <button
+                  type="button"
+                  id="voiceEnabled"
+                  role="switch"
+                  aria-checked={voiceEnabled}
+                  onClick={() => setVoiceEnabled(!voiceEnabled)}
+                  disabled={loading}
+                  className={`${
+                    voiceEnabled ? 'bg-primary' : 'bg-input'
+                  } relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  <span
+                    className={`${
+                      voiceEnabled ? 'translate-x-6' : 'translate-x-1'
+                    } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
+                  />
+                </button>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-input p-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="videoEnabled" className="font-normal cursor-pointer">
+                    Video chat
+                  </Label>
+                  <p className="text-xs text-muted-foreground">Allow members to share video</p>
+                </div>
+                <button
+                  type="button"
+                  id="videoEnabled"
+                  role="switch"
+                  aria-checked={videoEnabled}
+                  onClick={() => setVideoEnabled(!videoEnabled)}
+                  disabled={loading}
+                  className={`${
+                    videoEnabled ? 'bg-primary' : 'bg-input'
+                  } relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50`}
+                >
+                  <span
+                    className={`${
+                      videoEnabled ? 'translate-x-6' : 'translate-x-1'
+                    } inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
+                  />
+                </button>
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-input p-3">
               <div className="space-y-0.5">
-                <Label htmlFor="isPublic">Channel visibility</Label>
-                <p className="text-sm text-muted-foreground">
+                <Label htmlFor="isPublic" className="font-normal cursor-pointer">
+                  Channel visibility
+                </Label>
+                <p className="text-xs text-muted-foreground">
                   {isPublic
                     ? 'Public - All server members can see this channel'
                     : 'Private - Only invited members can access'}
@@ -121,6 +190,7 @@ export function CreateChannelDialog({
               </div>
               <button
                 type="button"
+                id="isPublic"
                 role="switch"
                 aria-checked={isPublic}
                 onClick={() => setIsPublic(!isPublic)}

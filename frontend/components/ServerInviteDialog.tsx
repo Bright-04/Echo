@@ -40,13 +40,7 @@ export function ServerInviteDialog({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [maxUses, setMaxUses] = useState('0');
 
-  useEffect(() => {
-    if (open) {
-      loadInvites();
-    }
-  }, [open, serverId]);
-
-  const loadInvites = async () => {
+  const loadInvites = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -57,7 +51,13 @@ export function ServerInviteDialog({
     } finally {
       setLoading(false);
     }
-  };
+  }, [serverId]);
+
+  useEffect(() => {
+    if (open) {
+      loadInvites();
+    }
+  }, [open, loadInvites]);
 
   const handleCreateInvite = async () => {
     try {

@@ -11,6 +11,8 @@ import {
   UserPlus,
   Users,
   Settings,
+  Phone,
+  Video,
 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -54,6 +56,8 @@ type Channel = {
   serverId: string;
   type?: string;
   isPublic?: boolean;
+  voiceEnabled?: boolean;
+  videoEnabled?: boolean;
 };
 
 type Member = {
@@ -418,6 +422,29 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Join Voice/Video Button */}
+            {(channel?.voiceEnabled || channel?.videoEnabled) && (
+              <Button
+                size="sm"
+                variant="default"
+                onClick={() => router.push(`/channels/${channelId}/voice`)}
+                title={channel?.videoEnabled ? 'Join Video Call' : 'Join Voice Call'}
+                className="gap-1"
+              >
+                {channel?.videoEnabled ? (
+                  <>
+                    <Video className="h-4 w-4" />
+                    <span className="hidden sm:inline">Join Video</span>
+                  </>
+                ) : (
+                  <>
+                    <Phone className="h-4 w-4" />
+                    <span className="hidden sm:inline">Join Voice</span>
+                  </>
+                )}
+              </Button>
+            )}
+
             {/* Invite Buttons (only for private channels) */}
             {channel?.isPublic === false && !loading && (
               <>
@@ -440,18 +467,6 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
                   Invite Link
                 </Button>
               </>
-            )}
-
-            {/* Settings Button (admin/owner only) */}
-            {isAdmin && (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => router.push(`/channels/${channelId}/settings`)}
-                title="Channel settings"
-              >
-                <Settings className="h-4 w-4" />
-              </Button>
             )}
 
             {/* Settings Button (admin/owner only) */}

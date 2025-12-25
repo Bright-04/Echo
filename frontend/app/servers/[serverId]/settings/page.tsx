@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { Settings, Users, Trash2, Save, ArrowLeft, Crown, Star, Upload, Image } from 'lucide-react';
@@ -76,20 +76,7 @@ export default function ServerSettingsPage() {
   const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
   const currentUserId = session?.user?.id;
 
-  useEffect(() => {
-    loadData();
-  }, [serverId]);
-
-  // Cleanup preview URL on unmount or when it changes
-  useEffect(() => {
-    return () => {
-      if (previewUrl && previewUrl.startsWith('blob:')) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    };
-  }, [previewUrl]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!serverId) return;
 
     setLoading(true);
@@ -119,7 +106,20 @@ export default function ServerSettingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [serverId, backend]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Cleanup preview URL on unmount or when it changes
+  useEffect(() => {
+    return () => {
+      if (previewUrl && previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   const handleSaveServerName = async () => {
     if (!serverName.trim()) {

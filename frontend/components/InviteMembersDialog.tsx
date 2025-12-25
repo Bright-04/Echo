@@ -36,13 +36,7 @@ export function InviteMembersDialog({
   const [error, setError] = useState('');
   const [addingUserId, setAddingUserId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      loadMembers();
-    }
-  }, [isOpen, channelId, serverId]);
-
-  const loadMembers = async () => {
+  const loadMembers = useCallback(async () => {
     setLoading(true);
     setError('');
 
@@ -61,7 +55,13 @@ export function InviteMembersDialog({
     } finally {
       setLoading(false);
     }
-  };
+  }, [serverId, channelId]);
+
+  useEffect(() => {
+    if (isOpen) {
+      loadMembers();
+    }
+  }, [isOpen, loadMembers]);
 
   const handleAddMember = async (userId: string) => {
     setAddingUserId(userId);

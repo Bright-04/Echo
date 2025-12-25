@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { MoreVertical, Pencil, Trash2, Check, X } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -109,7 +109,7 @@ export function MessageItem({
     updateTimer();
     const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
-  }, [canEdit, mounted, message.createdAt]);
+  }, [canEdit, mounted, calculateTimeRemaining]);
 
   function isWithinEditWindow(createdAt: string): boolean {
     const created = new Date(createdAt);
@@ -119,7 +119,7 @@ export function MessageItem({
     return diffMs < fifteenMinutesMs;
   }
 
-  function calculateTimeRemaining(): string | null {
+  const calculateTimeRemaining = useCallback((): string | null => {
     const created = new Date(message.createdAt);
     const now = new Date();
     const diffMs = 15 * 60 * 1000 - (now.getTime() - created.getTime());
@@ -127,7 +127,7 @@ export function MessageItem({
     const minutes = Math.floor(diffMs / 60000);
     const seconds = Math.floor((diffMs % 60000) / 1000);
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-  }
+  }, [message.createdAt]);
 
   function getDisplayName(): string {
     if (!message.author) return 'Unknown User';

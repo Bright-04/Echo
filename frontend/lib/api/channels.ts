@@ -12,13 +12,24 @@ export async function createChannel(
   name: string,
   type?: string,
   isPublic?: boolean,
+  description?: string,
+  voiceEnabled?: boolean,
+  videoEnabled?: boolean,
 ): Promise<Channel> {
   const response = await authFetch(`${BASE_URL}/channels`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ serverId, name, type, isPublic }),
+    body: JSON.stringify({
+      serverId,
+      name,
+      type,
+      isPublic,
+      description,
+      voiceEnabled,
+      videoEnabled,
+    }),
   });
 
   if (!response.ok) {
@@ -86,6 +97,36 @@ export async function deleteChannel(channelId: string): Promise<void> {
     const error = await response.json().catch(() => ({ message: 'Failed to delete channel' }));
     throw new Error(error.message || 'Failed to delete channel');
   }
+}
+
+/**
+ * Update a channel
+ * Requires authentication and OWNER/ADMIN role
+ */
+export async function updateChannel(
+  channelId: string,
+  data: {
+    name?: string;
+    description?: string;
+    isPublic?: boolean;
+    voiceEnabled?: boolean;
+    videoEnabled?: boolean;
+  },
+): Promise<Channel> {
+  const response = await authFetch(`${BASE_URL}/channels/${channelId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: 'Failed to update channel' }));
+    throw new Error(error.message || 'Failed to update channel');
+  }
+
+  return response.json();
 }
 
 // ==================== Channel Invites ====================

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getServerById } from '@/lib/api/servers';
 import { getChannelsByServer } from '@/lib/api/channels';
@@ -22,7 +22,7 @@ export default function ServerDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
-  const loadServerData = async () => {
+  const loadServerData = useCallback(async () => {
     const startTime = Date.now();
     try {
       setLoading(true);
@@ -45,13 +45,13 @@ export default function ServerDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [serverId]);
 
   useEffect(() => {
     if (serverId) {
       loadServerData();
     }
-  }, [serverId]);
+  }, [serverId, loadServerData]);
 
   const handleChannelCreated = (channel: Channel) => {
     setChannels((prev) => [...prev, channel]);

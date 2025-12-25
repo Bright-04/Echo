@@ -4,7 +4,7 @@
  */
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 
 type Message = {
@@ -106,16 +106,21 @@ export function useSocket(
         }
 
         const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+        console.log('[useSocket] Connecting to backend:', backendUrl);
+        console.log('[useSocket] Token available:', !!token);
 
         const socket = io(backendUrl, {
           auth: { token },
-          transports: ['websocket'],
+          transports: ['websocket', 'polling'], // Allow fallback to polling in Docker
           reconnection: true,
+          reconnectionDelay: 1000,
+          reconnectionAttempts: 5,
         });
 
         socket.on('connect', () => {
           // eslint-disable-next-line no-console
-          console.log('Socket connected');
+          console.log('[useSocket] Socket connected successfully');
+          console.log('[useSocket] Socket ID:', socket.id);
           if (mounted) {
             setIsConnected(true);
             // Notify component of reconnection
@@ -127,13 +132,15 @@ export function useSocket(
 
         socket.on('disconnect', (reason) => {
           // eslint-disable-next-line no-console
-          console.log('Socket disconnected:', reason);
+          console.log('[useSocket] Socket disconnected:', reason);
           if (mounted) setIsConnected(false);
         });
 
         socket.on('connect_error', (error) => {
           // eslint-disable-next-line no-console
-          console.error('Socket connection error:', (error as Error).message);
+          console.error('[useSocket] Socket connection error:', error);
+          console.error('[useSocket] Error message:', (error as Error).message);
+          console.error('[useSocket] Backend URL:', backendUrl);
         });
 
         socket.on('message:new', (msg: Message) => {
@@ -188,7 +195,7 @@ export function useSocket(
     };
   }, []);
 
-  const joinChannel = (channelId: string) => {
+  const joinChannel = useCallback((channelId: string) => {
     if (!socketRef.current) return;
     socketRef.current.emit(
       'join:channel',
@@ -197,9 +204,9 @@ export function useSocket(
         if (!resp.ok) console.error('Failed to join channel:', resp.error);
       },
     );
-  };
+  }, []);
 
-  const sendMessage = (channelId: string, content: string) => {
+  const sendMessage = useCallback((channelId: string, content: string) => {
     if (!socketRef.current) return;
     socketRef.current.emit(
       'message:send',
@@ -208,9 +215,9 @@ export function useSocket(
         if (!resp.ok) console.error('Failed to send message:', resp.error);
       },
     );
-  };
+  }, []);
 
-  const sendTypingStart = (channelId: string) => {
+  const sendTypingStart = useCallback((channelId: string) => {
     if (!socketRef.current) return;
     socketRef.current.emit(
       'typing:start',
@@ -219,9 +226,9 @@ export function useSocket(
         if (!resp.ok) console.error('Failed to send typing:start:', resp.error);
       },
     );
-  };
+  }, []);
 
-  const sendTypingStop = (channelId: string) => {
+  const sendTypingStop = useCallback((channelId: string) => {
     if (!socketRef.current) return;
     socketRef.current.emit(
       'typing:stop',
@@ -230,8 +237,9 @@ export function useSocket(
         if (!resp.ok) console.error('Failed to send typing:stop:', resp.error);
       },
     );
-  };
+  }, []);
 
+  // eslint-disable-next-line react-hooks/refs -- Returning ref from custom hook is valid pattern
   return {
     socket: socketRef.current,
     isConnected,

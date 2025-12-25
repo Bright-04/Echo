@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Settings, Trash2, Save, ArrowLeft, Lock, Hash } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,8 @@ type Channel = {
   serverId: string;
   isPublic: boolean;
   description?: string;
+  voiceEnabled?: boolean;
+  videoEnabled?: boolean;
 };
 
 export default function ChannelSettingsPage() {
@@ -42,14 +44,12 @@ export default function ChannelSettingsPage() {
   const [channelDescription, setChannelDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [videoEnabled, setVideoEnabled] = useState(false);
 
   const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
-  useEffect(() => {
-    loadData();
-  }, [channelId]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!channelId) return;
 
     setLoading(true);
@@ -65,12 +65,18 @@ export default function ChannelSettingsPage() {
       setChannel(channelData);
       setChannelName(channelData.name);
       setChannelDescription(channelData.description || '');
+      setVoiceEnabled(Boolean(channelData.voiceEnabled));
+      setVideoEnabled(Boolean(channelData.videoEnabled));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load channel');
     } finally {
       setLoading(false);
     }
-  };
+  }, [backend, channelId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleSaveChannelName = async () => {
     if (!channelName.trim()) {
@@ -86,6 +92,8 @@ export default function ChannelSettingsPage() {
         body: JSON.stringify({
           name: channelName,
           description: channelDescription || null,
+          voiceEnabled,
+          videoEnabled,
         }),
       });
 
@@ -193,29 +201,82 @@ export default function ChannelSettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Channel Type */}
+      {/* Channel Features */}
       <Card>
         <CardHeader>
-          <CardTitle>Channel Type</CardTitle>
+          <CardTitle>Channel Features</CardTitle>
           <CardDescription>
             {channel?.isPublic
               ? 'This is a public channel - all server members can access it'
               : 'This is a private channel - only invited members can access it'}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="flex items-center gap-2 text-sm">
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between rounded-lg border border-input p-3">
+            <div className="space-y-0.5">
+              <Label htmlFor="voiceEnabled" className="font-normal cursor-pointer">
+                Voice chat
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {voiceEnabled ? 'Members can join voice calls' : 'Voice chat disabled'}
+              </p>
+            </div>
+            <button
+              type="button"
+              id="voiceEnabled"
+              role="switch"
+              aria-checked={voiceEnabled}
+              onClick={() => setVoiceEnabled(!voiceEnabled)}
+              className={`${voiceEnabled ? 'bg-primary' : 'bg-input'} relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
+            >
+              <span
+                className={`${voiceEnabled ? 'translate-x-6' : 'translate-x-1'} inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between rounded-lg border border-input p-3">
+            <div className="space-y-0.5">
+              <Label htmlFor="videoEnabled" className="font-normal cursor-pointer">
+                Video chat
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {videoEnabled ? 'Members can share video' : 'Video chat disabled'}
+              </p>
+            </div>
+            <button
+              type="button"
+              id="videoEnabled"
+              role="switch"
+              aria-checked={videoEnabled}
+              onClick={() => setVideoEnabled(!videoEnabled)}
+              className={`${videoEnabled ? 'bg-primary' : 'bg-input'} relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`}
+            >
+              <span
+                className={`${videoEnabled ? 'translate-x-6' : 'translate-x-1'} inline-block h-4 w-4 transform rounded-full bg-white transition-transform`}
+              />
+            </button>
+          </div>
+
+          <div className="text-sm text-muted-foreground">
             {channel?.isPublic ? (
-              <>
+              <div className="flex items-center gap-2">
                 <Hash className="h-4 w-4" />
                 <span>Public Channel</span>
-              </>
+              </div>
             ) : (
-              <>
+              <div className="flex items-center gap-2">
                 <Lock className="h-4 w-4" />
                 <span>Private Channel</span>
-              </>
+              </div>
             )}
+          </div>
+
+          <div className="flex justify-end">
+            <Button onClick={handleSaveChannelName} disabled={saving}>
+              <Save className="h-4 w-4 mr-2" />
+              {saving ? 'Saving...' : 'Save Feature Changes'}
+            </Button>
           </div>
         </CardContent>
       </Card>

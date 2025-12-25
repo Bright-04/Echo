@@ -17,7 +17,7 @@ export function NavigationLoader() {
     }
 
     if (pathname !== previousPathnameRef.current) {
-      setIsNavigating(true);
+      queueMicrotask(() => setIsNavigating(true));
       previousPathnameRef.current = pathname;
 
       // Hide loading after minimum display time

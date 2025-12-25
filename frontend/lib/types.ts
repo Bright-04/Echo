@@ -23,9 +23,13 @@ export interface Channel {
   name: string;
   description?: string;
   serverId: string;
+  // Channels are text by default; voice/video are feature flags
   type?: string;
   isPublic?: boolean;
+  voiceEnabled?: boolean;
+  videoEnabled?: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface Message {

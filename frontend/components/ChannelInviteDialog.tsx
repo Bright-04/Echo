@@ -43,13 +43,7 @@ export function ChannelInviteDialog({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [maxUses, setMaxUses] = useState('0');
 
-  useEffect(() => {
-    if (open) {
-      loadInvites();
-    }
-  }, [open, channelId]);
-
-  const loadInvites = async () => {
+  const loadInvites = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -60,7 +54,13 @@ export function ChannelInviteDialog({
     } finally {
       setLoading(false);
     }
-  };
+  }, [channelId]);
+
+  useEffect(() => {
+    if (open) {
+      loadInvites();
+    }
+  }, [open, loadInvites]);
 
   const handleCreateInvite = async () => {
     try {

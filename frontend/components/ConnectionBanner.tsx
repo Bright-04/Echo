@@ -11,7 +11,7 @@ export function ConnectionBanner() {
   useEffect(() => {
     // Only show banner if disconnected
     if (!status.isConnected) {
-      setShow(true);
+      queueMicrotask(() => setShow(true));
     } else {
       // Wait 2 seconds before hiding to avoid flashing
       const timer = setTimeout(() => setShow(false), 2000);

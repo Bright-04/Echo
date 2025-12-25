@@ -34,17 +34,20 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     const user = session?.user as { id?: string } | undefined;
     const userId = user?.id;
     if (userId && typeof userId === 'string') {
-      setPresenceMap((prev) => {
-        const next = new Map(prev);
-        // Only set to online if not already set or if offline
-        const existing = next.get(userId);
-        if (!existing || existing.status === 'offline') {
-          next.set(userId, {
-            userId,
-            status: 'online',
-          });
-        }
-        return next;
+      // Use queueMicrotask to defer setState until after render
+      queueMicrotask(() => {
+        setPresenceMap((prev) => {
+          const next = new Map(prev);
+          // Only set to online if not already set or if offline
+          const existing = next.get(userId);
+          if (!existing || existing.status === 'offline') {
+            next.set(userId, {
+              userId,
+              status: 'online',
+            });
+          }
+          return next;
+        });
       });
     }
   }, [session?.user]);

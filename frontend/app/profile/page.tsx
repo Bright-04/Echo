@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { Mail, Edit2, Save, X, Loader2 } from 'lucide-react';
@@ -25,6 +25,7 @@ export default function ProfilePage() {
   const [editedName, setEditedName] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.push('/api/auth/signin');
@@ -34,9 +35,9 @@ export default function ProfilePage() {
     if (status === 'authenticated' && session?.user?.email) {
       loadUserProfile();
     }
-  }, [status, session, router]);
+  }, [status, session?.user?.email, router, loadUserProfile]);
 
-  const loadUserProfile = async () => {
+  const loadUserProfile = useCallback(async () => {
     if (!session?.user?.email) return;
 
     try {
@@ -60,7 +61,7 @@ export default function ProfilePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [session?.user?.email]);
 
   const handleSave = async () => {
     if (!session?.user?.email) return;

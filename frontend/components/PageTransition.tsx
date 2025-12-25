@@ -17,7 +17,7 @@ export function PageTransition({ children }: PageTransitionProps) {
   useEffect(() => {
     if (pathname !== previousPathname) {
       // Trigger exit animation when route changes
-      setIsTransitioning(true);
+      queueMicrotask(() => setIsTransitioning(true));
 
       // Wait for exit animation + loading overlay before showing new content
       const timeout = setTimeout(() => {
@@ -29,7 +29,7 @@ export function PageTransition({ children }: PageTransitionProps) {
       return () => clearTimeout(timeout);
     } else {
       // Initial load - no transition
-      setDisplayChildren(children);
+      queueMicrotask(() => setDisplayChildren(children));
     }
   }, [pathname, children, previousPathname]);
 
