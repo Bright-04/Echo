@@ -149,6 +149,27 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
               }
             }
           });
+
+          // Remove user from all voice channels
+          this.voiceChannelUsers.forEach((users, channelId) => {
+            if (users.has(userId)) {
+              users.delete(userId);
+              // Notify others in the voice channel
+              const room = this.roomFor(channelId);
+              this.server.to(room).emit('voice:user-left', {
+                channelId,
+                userId,
+              });
+              this.logger.log(
+                `User ${userId} removed from voice channel ${channelId} (disconnect)`,
+              );
+
+              // Clean up empty voice channels
+              if (users.size === 0) {
+                this.voiceChannelUsers.delete(channelId);
+              }
+            }
+          });
         }
       }, 1000); // 1 second delay
     }
@@ -633,19 +654,19 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'Authentication required' };
     }
 
-    // Verify channel exists and is a voice/video channel
+    // Verify channel exists and has voice/video enabled
     try {
       const channel = await this.prisma.channel.findUnique({
         where: { id: channelId },
-        select: { type: true },
+        select: { voiceEnabled: true, videoEnabled: true },
       });
 
       if (!channel) {
         return { ok: false, error: 'Channel not found' };
       }
 
-      if (channel.type !== 'voice' && channel.type !== 'video') {
-        return { ok: false, error: 'Not a voice/video channel' };
+      if (!channel.voiceEnabled && !channel.videoEnabled) {
+        return { ok: false, error: 'Voice/video not enabled for this channel' };
       }
 
       const hasAccess = await this.verifyChannelAccess(userId, channelId);

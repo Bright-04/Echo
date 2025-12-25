@@ -97,20 +97,6 @@ export function MessageItem({
     }
   }, [isEditing]);
 
-  // Update countdown timer
-  useEffect(() => {
-    if (!canEdit || !mounted) return;
-
-    const updateTimer = () => {
-      const remaining = calculateTimeRemaining();
-      setTimeRemaining(remaining);
-    };
-
-    updateTimer();
-    const interval = setInterval(updateTimer, 1000);
-    return () => clearInterval(interval);
-  }, [canEdit, mounted, calculateTimeRemaining]);
-
   function isWithinEditWindow(createdAt: string): boolean {
     const created = new Date(createdAt);
     const now = new Date();
@@ -128,6 +114,33 @@ export function MessageItem({
     const seconds = Math.floor((diffMs % 60000) / 1000);
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
   }, [message.createdAt]);
+
+  // Update countdown timer
+  useEffect(() => {
+    if (!canEdit || !mounted) return;
+
+    const updateTimer = () => {
+      const remaining = calculateTimeRemaining();
+      setTimeRemaining(remaining);
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [canEdit, mounted, calculateTimeRemaining]);
+
+  useEffect(() => {
+    if (!canEdit || !mounted) return;
+
+    const updateTimer = () => {
+      const remaining = calculateTimeRemaining();
+      setTimeRemaining(remaining);
+    };
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 1000);
+    return () => clearInterval(interval);
+  }, [canEdit, mounted, calculateTimeRemaining]);
 
   function getDisplayName(): string {
     if (!message.author) return 'Unknown User';

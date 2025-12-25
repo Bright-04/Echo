@@ -8,6 +8,7 @@ import { RealtimeGateway } from './realtime.gateway';
 @Module({
   imports: [AuthModule, UsersModule, MessagesModule, PrismaModule],
   providers: [RealtimeGateway],
+  exports: [RealtimeGateway],
 })
 export class RealtimeModule {}
 

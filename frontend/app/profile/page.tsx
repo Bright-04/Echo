@@ -25,18 +25,6 @@ export default function ProfilePage() {
   const [editedName, setEditedName] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/api/auth/signin');
-      return;
-    }
-
-    if (status === 'authenticated' && session?.user?.email) {
-      loadUserProfile();
-    }
-  }, [status, session?.user?.email, router, loadUserProfile]);
-
   const loadUserProfile = useCallback(async () => {
     if (!session?.user?.email) return;
 
@@ -62,6 +50,18 @@ export default function ProfilePage() {
       setLoading(false);
     }
   }, [session?.user?.email]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.push('/api/auth/signin');
+      return;
+    }
+
+    if (status === 'authenticated' && session?.user?.email) {
+      loadUserProfile();
+    }
+  }, [status, session?.user?.email, router, loadUserProfile]);
 
   const handleSave = async () => {
     if (!session?.user?.email) return;

@@ -23,6 +23,7 @@ import { UpdateChannelDto } from './dto/update-channel.dto';
 import { CreateChannelInviteDto } from './dto/create-channel-invite.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
+import { RealtimeGateway } from '../realtime/realtime.gateway';
 
 @Controller('channels')
 @UseGuards(AuthGuard('jwt'))
@@ -30,6 +31,7 @@ export class ChannelsController {
   constructor(
     private channelsService: ChannelsService,
     private prisma: PrismaService,
+    private realtimeGateway: RealtimeGateway,
   ) {}
 
   @Post()
@@ -272,6 +274,53 @@ export class ChannelsController {
     if (!channel) throw new NotFoundException('Channel not found');
 
     await this.channelsService.removeMember(channelId, targetUserId);
+  }
+
+  // ==================== Voice Channel State ====================
+
+  @Get(':id/voice-state')
+  async getVoiceState(@Param('id') channelId: string, @Req() req: { user: JwtUser }) {
+    const channel = await this.channelsService.findById(channelId);
+    if (!channel) throw new NotFoundException('Channel not found');
+
+    const userId = extractUserId(req.user);
+
+    // Verify user has access to this channel
+    const hasAccess = await this.channelsService.checkChannelAccess(channelId, userId);
+    if (!hasAccess) {
+      throw new ForbiddenException('You do not have access to this channel');
+    }
+
+    // Get users currently in the voice channel
+    const userIds = this.realtimeGateway.getVoiceChannelUsers(channelId);
+
+    // Fetch user details
+    const users = await Promise.all(
+      userIds.map(async (id) => {
+        const user = await this.prisma.user.findUnique({
+          where: { id },
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            email: true,
+            avatarUrl: true,
+          },
+        });
+        return user
+          ? {
+              userId: user.id,
+              username: user.name || user.username || user.email?.split('@')[0] || 'Unknown',
+              avatarUrl: user.avatarUrl,
+            }
+          : null;
+      }),
+    );
+
+    return {
+      channelId,
+      participants: users.filter((u) => u !== null),
+    };
   }
 }
 
