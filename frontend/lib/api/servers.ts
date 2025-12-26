@@ -1,9 +1,8 @@
 import { authFetch } from '../apiClient';
 import type { Server, ServerInvite, ServerMember, ApiError } from '../types';
+import { getBackendUrl } from '../backendUrl';
 
-// Use environment variable or fallback to localhost for development
-// During Railway build, this will be a placeholder - actual URL set at runtime
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+const API_BASE = getBackendUrl();
 
 /**
  * Create a new server

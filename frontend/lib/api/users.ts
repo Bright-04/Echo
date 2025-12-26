@@ -1,8 +1,8 @@
 import { authFetch } from '../apiClient';
 import type { User } from '../types';
+import { getBackendUrl } from '../backendUrl';
 
-// Use environment variable or fallback to localhost for development
-const BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+const BASE_URL = getBackendUrl();
 
 /**
  * Get user by email
