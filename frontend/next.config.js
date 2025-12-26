@@ -9,7 +9,7 @@ const nextConfig = {
   outputFileTracingRoot: undefined,
   // Ensure environment variables are available
   env: {
-    NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL,
+    NEXT_PUBLIC_BACKEND_URL: process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000',
   },
 };
 

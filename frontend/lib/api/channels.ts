@@ -1,6 +1,7 @@
 import { authFetch } from '../apiClient';
 import type { Channel } from '../types';
 
+// Use environment variable or fallback to localhost for development
 const BASE_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
 /**

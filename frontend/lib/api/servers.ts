@@ -1,10 +1,9 @@
 import { authFetch } from '../apiClient';
 import type { Server, ServerInvite, ServerMember, ApiError } from '../types';
 
-// Fallback to empty string during build if not set - will use runtime value
-const API_BASE =
-  process.env.NEXT_PUBLIC_BACKEND_URL ||
-  (typeof window !== 'undefined' ? '' : 'http://localhost:4000');
+// Use environment variable or fallback to localhost for development
+// During Railway build, this will be a placeholder - actual URL set at runtime
+const API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
 /**
  * Create a new server
