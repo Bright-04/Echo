@@ -2,6 +2,11 @@
 
 import React from 'react';
 import './globals.css';
+
+// Prevent static page generation for all pages since app requires authentication
+export const dynamic = 'force-dynamic';
+export const dynamicParams = true;
+
 import { Toaster } from 'sonner';
 import Providers from './providers';
 import Sidebar from '../components/Sidebar';

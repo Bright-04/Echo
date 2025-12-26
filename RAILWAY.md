@@ -88,6 +88,7 @@
      ```bash
      npm run start
      ```
+   - **IMPORTANT**: Set environment variables BEFORE deploying (Next.js needs them during build)
 
 3. **Environment Variables**:
 

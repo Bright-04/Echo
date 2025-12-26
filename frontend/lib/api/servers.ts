@@ -1,7 +1,10 @@
 import { authFetch } from '../apiClient';
 import type { Server, ServerInvite, ServerMember, ApiError } from '../types';
 
-const API_BASE = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
+// Fallback to empty string during build if not set - will use runtime value
+const API_BASE =
+  process.env.NEXT_PUBLIC_BACKEND_URL ||
+  (typeof window !== 'undefined' ? '' : 'http://localhost:4000');
 
 /**
  * Create a new server
