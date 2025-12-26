@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { UpdateServerDto } from './dto/update-server.dto';
-import { Role } from '@prisma/client';
+import { Role, type Prisma } from '@prisma/client';
 
 @Injectable()
 export class ServersService {
@@ -10,7 +10,7 @@ export class ServersService {
 
   async create(data: CreateServerDto, ownerId: string) {
     // Create server and ServerMember in a transaction
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const server = await tx.server.create({
         data: {
           name: data.name,

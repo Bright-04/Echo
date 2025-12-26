@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateInviteDto } from './dto/create-invite.dto';
-import { Role } from '@prisma/client';
+import { Role, Prisma } from '@prisma/client';
 
 @Injectable()
 export class InvitesService {
@@ -99,7 +99,7 @@ export class InvitesService {
 
   async joinServerViaInvite(code: string, userId: string) {
     // Move all validation and join logic inside transaction to prevent race conditions
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
       const invite = await tx.serverInvite.findUnique({
         where: { code },
       });
