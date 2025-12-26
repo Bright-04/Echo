@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { Prisma } from '@prisma/client';
 import { CreateChannelDto } from './dto/create-channel.dto';
 import { UpdateChannelDto } from './dto/update-channel.dto';
 import { CreateChannelInviteDto } from './dto/create-channel-invite.dto';
@@ -19,7 +20,27 @@ export class ChannelsService {
       throw new NotFoundException(`Server with id ${data.serverId} not found`);
     }
 
-    return this.prisma.channel.create({ data });
+    // Create channel with robust error handling to surface clear causes
+    try {
+      return await this.prisma.channel.create({ data });
+    } catch (error) {
+      // Prisma error mapping for clearer 4xx responses
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        switch (error.code) {
+          case 'P2003': // Foreign key constraint failed
+            throw new NotFoundException('Related server not found or invalid');
+          case 'P2002': // Unique constraint failed
+            throw new BadRequestException('A channel with these attributes already exists');
+          case 'P2025': // Record not found
+            throw new NotFoundException('Resource not found');
+          default:
+            throw new BadRequestException(`Prisma error (${error.code}): ${error.message}`);
+        }
+      }
+
+      const message = error instanceof Error ? error.message : 'Failed to create channel';
+      throw new BadRequestException(message);
+    }
   }
 
   async findById(id: string) {

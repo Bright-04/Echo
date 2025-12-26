@@ -9,15 +9,22 @@ type PeerConnection = {
   stream?: MediaStream;
 };
 
-export function useVoiceChannel(channelId: string | null, enabled: boolean) {
+export function useVoiceChannel(
+  channelId: string | null,
+  enabled: boolean,
+  initialVideoEnabled = false,
+) {
   const { socket } = useSocket();
   const [participants, setParticipants] = useState<Array<{ userId: string; username: string }>>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const peerConnectionsRef = useRef<Map<string, PeerConnection>>(new Map());
+  const [peerConnections, setPeerConnections] = useState<Map<string, PeerConnection>>(new Map());
   const [isMuted, setIsMuted] = useState(false);
-  const [isVideoEnabled, setIsVideoEnabled] = useState(false);
+  const [isVideoEnabled, setIsVideoEnabled] = useState(initialVideoEnabled);
+  const hasAutoJoinedRef = useRef(false);
 
   // ICE servers configuration (public STUN servers)
   const iceServers = useMemo(
@@ -56,8 +63,7 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
         if (peerConn) {
           peerConn.stream = event.streams[0];
           peerConnectionsRef.current.set(userId, peerConn);
-          // Trigger re-render
-          setParticipants((prev) => [...prev]);
+          setPeerConnections(new Map(peerConnectionsRef.current));
         }
       };
 
@@ -120,6 +126,7 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
         video: isVideoEnabled,
       });
       localStreamRef.current = stream;
+      setLocalStream(stream);
       console.log('[Voice] ✓ Got media stream:', stream.id);
 
       // Join voice channel via socket
@@ -148,6 +155,7 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
                   userId: user.userId,
                   connection: pc,
                 });
+                setPeerConnections(new Map(peerConnectionsRef.current));
                 // Create and send offer
                 pc.createOffer()
                   .then((offer) => pc.setLocalDescription(offer))
@@ -181,6 +189,7 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
+      setLocalStream(null);
     }
 
     // Close all peer connections
@@ -188,7 +197,7 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
       peerConn.connection.close();
     });
     peerConnectionsRef.current.clear();
-
+    setPeerConnections(new Map());
     // Leave voice channel via socket
     socket.emit('voice:leave', { channelId });
     setIsConnected(false);
@@ -204,9 +213,39 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
     }
   }, [isMuted]);
 
-  const toggleVideo = useCallback(() => {
-    if (localStreamRef.current) {
-      localStreamRef.current.getVideoTracks().forEach((track) => {
+  const toggleVideo = useCallback(async () => {
+    if (!localStreamRef.current) return;
+
+    const videoTracks = localStreamRef.current.getVideoTracks();
+
+    if (videoTracks.length === 0) {
+      // No video tracks exist, request video permission
+      try {
+        const videoStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+
+        // Add video tracks to the local stream
+        videoStream.getVideoTracks().forEach((track) => {
+          localStreamRef.current?.addTrack(track);
+          // Add track to all peer connections
+          peerConnectionsRef.current.forEach((peerConn) => {
+            const sender = peerConn.connection.getSenders().find((s) => s.track?.kind === 'video');
+            if (!sender) {
+              peerConn.connection.addTrack(track, localStreamRef.current!);
+            }
+          });
+        });
+
+        setIsVideoEnabled(true);
+      } catch (err) {
+        console.error('Failed to get video permission:', err);
+        setError('Failed to access camera. Please check your permissions.');
+      }
+    } else {
+      // Toggle existing video tracks
+      videoTracks.forEach((track) => {
         track.enabled = !track.enabled;
       });
       setIsVideoEnabled(!isVideoEnabled);
@@ -239,6 +278,7 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
       if (peerConn) {
         peerConn.connection.close();
         peerConnectionsRef.current.delete(data.userId);
+        setPeerConnections(new Map(peerConnectionsRef.current));
       }
     };
 
@@ -255,6 +295,7 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
         userId: data.fromUserId,
         connection: pc,
       });
+      setPeerConnections(new Map(peerConnectionsRef.current));
 
       await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
       const answer = await pc.createAnswer();
@@ -311,12 +352,20 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
 
   // Auto join on mount when enabled
   useEffect(() => {
-    if (enabled && channelId && socket && socket.connected && !isConnected) {
+    const shouldAutoJoin =
+      enabled && channelId && socket?.connected && !isConnected && !hasAutoJoinedRef.current;
+
+    if (shouldAutoJoin) {
       console.log('[Voice] Auto-joining voice channel on mount...');
-      joinVoiceChannel();
+      console.log('[Voice] Video enabled:', isVideoEnabled);
+      hasAutoJoinedRef.current = true;
+      // Use setTimeout to avoid calling setState synchronously in effect
+      const timer = setTimeout(() => {
+        joinVoiceChannel();
+      }, 0);
+      return () => clearTimeout(timer);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, channelId, socket]); // Only join on mount or when these change, not on isConnected change
+  }, [enabled, channelId, socket, isConnected, isVideoEnabled, joinVoiceChannel]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -331,8 +380,8 @@ export function useVoiceChannel(channelId: string | null, enabled: boolean) {
     participants,
     isConnected,
     error,
-    localStream: localStreamRef.current,
-    peerConnections: peerConnectionsRef.current,
+    localStream,
+    peerConnections,
     isMuted,
     isVideoEnabled,
     toggleMute,

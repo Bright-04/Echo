@@ -7,4 +7,4 @@ COPY package*.json ./
 RUN npm install --no-audit --unsafe-perm
 COPY . .
 EXPOSE 4000
-CMD ["npm", "run", "dev"]
+CMD ["sh", "-c", "npm run prisma:migrate:postgres && npm run dev"]

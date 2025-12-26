@@ -38,7 +38,16 @@ export class ChannelsController {
   @UseGuards(RolesGuard)
   @Roles('owner', 'admin')
   async create(@Body() body: CreateChannelDto) {
-    return this.channelsService.create(body);
+    // Debug: log incoming payload to help diagnose 500s
+    // eslint-disable-next-line no-console
+    console.log('ChannelsController.create payload', body);
+    try {
+      return await this.channelsService.create(body);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('ChannelsController.create error', err);
+      throw err;
+    }
   }
 
   @Get(':id')

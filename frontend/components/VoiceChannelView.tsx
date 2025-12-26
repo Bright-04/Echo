@@ -31,7 +31,7 @@ export function VoiceChannelView({
     toggleMute,
     toggleVideo,
     leaveVoiceChannel,
-  } = useVoiceChannel(channelId, true);
+  } = useVoiceChannel(channelId, true, isVideoChannel);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
 
