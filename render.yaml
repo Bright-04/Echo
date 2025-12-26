@@ -1,0 +1,88 @@
+# Render Blueprint for Echo Monorepo
+# This file enables one-click deployment to Render
+#
+# Before deploying:
+# 1. Set up Supabase project and get DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_KEY
+# 2. Generate NEXTAUTH_SECRET: openssl rand -hex 32
+# 3. Create Storage bucket 'echo-uploads' in Supabase
+# 4. Update environment variables below with your actual values
+#
+# Deploy: Push to GitHub, then connect repo in Render dashboard
+
+services:
+  # Backend Service (NestJS)
+  - type: web
+    name: echo-backend
+    runtime: node
+    region: oregon # Choose: oregon, frankfurt, singapore
+    plan: free # Spins down after 15 min inactivity
+    rootDir: backend
+    buildCommand: npm install && npx prisma generate && npx prisma migrate deploy
+    startCommand: npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DATABASE_URL
+        sync: false # Set manually in Render dashboard
+      - key: SUPABASE_URL
+        sync: false # Set manually
+      - key: SUPABASE_SERVICE_KEY
+        sync: false # Set manually (secret!)
+      - key: SUPABASE_BUCKET
+        value: echo-uploads
+      - key: USE_LOCAL_STORAGE
+        value: false
+      - key: NEXTAUTH_SECRET
+        generateValue: true # Render auto-generates
+      - key: FRONTEND_URL
+        fromService:
+          type: web
+          name: echo-frontend
+          property: host
+
+  # Frontend Service (Next.js)
+  - type: web
+    name: echo-frontend
+    runtime: node
+    region: oregon
+    plan: free
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXTAUTH_URL
+        fromService:
+          type: web
+          name: echo-frontend
+          property: host
+      - key: NEXTAUTH_SECRET
+        sync: false # Must match backend - set manually
+      - key: BACKEND_URL
+        fromService:
+          type: web
+          name: echo-backend
+          property: host
+      - key: NEXT_PUBLIC_BACKEND_URL
+        fromService:
+          type: web
+          name: echo-backend
+          property: host
+      # Optional OAuth - set manually if needed
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_ID
+        sync: false
+      - key: GITHUB_SECRET
+        sync: false
+# Note: Free tier limitations
+# - Services spin down after 15 minutes of inactivity (cold start ~30s)
+# - 750 hours/month per service (enough for 1 service 24/7)
+# - WebSockets supported
+# - No persistent disk (use Supabase Storage)
