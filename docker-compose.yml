@@ -1,0 +1,68 @@
+# Echo runtime. `docker compose up --build` starts everything;
+# `docker compose up db` starts only Postgres for local development.
+# Every variable has a development default so a fresh clone runs with no .env.
+# Copy .env.example to .env to override any of them.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-echo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-echo}
+      POSTGRES_DB: ${POSTGRES_DB:-echo}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-echo} -d ${POSTGRES_DB:-echo}']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-echo}:${POSTGRES_PASSWORD:-echo}@db:5432/${POSTGRES_DB:-echo}?schema=public
+      # Shared with web while NextAuth is in use (slice 2 replaces this).
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-dev-only-insecure-secret-change-me}
+      FRONTEND_URL: http://localhost:3000
+      # Browser-reachable base used to build attachment URLs (slice 4 removes this).
+      BACKEND_URL: http://localhost:4000
+      USE_LOCAL_STORAGE: 'true'
+      SEED_DEMO: ${SEED_DEMO:-true}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-demo-password}
+    ports:
+      - '4000:4000'
+    volumes:
+      - api_uploads:/app/backend/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_BACKEND_URL: http://localhost:4000
+    environment:
+      NODE_ENV: production
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-dev-only-insecure-secret-change-me}
+      NEXTAUTH_URL: http://localhost:3000
+      # Server-side calls stay on the Compose network; browser calls use localhost.
+      BACKEND_URL: http://api:4000
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:4000
+    ports:
+      - '3000:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  api_uploads:
