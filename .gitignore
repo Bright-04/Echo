@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+/*/package-lock.json
 
 # Build output
 dist/
@@ -8,11 +9,14 @@ out/
 .next/
 *.tsbuildinfo
 frontend/next-env.d.ts
+frontend/build-output.txt
 
 # Test and coverage output
 coverage/
 test-results/
 playwright-report/
+backend/test/*.js
+backend/test/*.js.map
 
 # Local environment files (examples are tracked)
 .env
@@ -21,6 +25,7 @@ playwright-report/
 
 # Runtime data
 backend/uploads/
+backend/tmp/
 *.db
 *.db-journal
 

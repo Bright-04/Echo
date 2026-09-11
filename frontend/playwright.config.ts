@@ -1,3 +1,4 @@
+// TEMP(later slice): the e2e/ suite and @playwright/test arrive later; not runnable yet.
 // When Playwright isn't installed locally (dev/CI optional), avoid
 // hard-type errors by telling TypeScript to ignore the import.
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment

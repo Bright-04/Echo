@@ -239,7 +239,6 @@ export function useSocket(
     );
   }, []);
 
-  // eslint-disable-next-line react-hooks/refs -- Returning ref from custom hook is valid pattern
   return {
     socket: socketRef.current,
     isConnected,
