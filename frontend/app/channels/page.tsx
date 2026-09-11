@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Hash, RefreshCw } from 'lucide-react';
 import { ErrorAlert } from '@/components/ui/error-alert';
