@@ -224,7 +224,7 @@ git rm -r --quiet \
 Expected: exit 0. Then:
 
 ```bash
-git ls-files | grep -E '^(\.next/|tools/|infra/\.env|backend/(scripts|tmp)/|frontend/scripts/)|\.js\.map$|tsbuildinfo$|schema\.postgres|prepare-postgres|RAILWAY|render\.yaml|SampleComponent|OAUTH' | wc -l
+git ls-files | grep -E '^(\.next/|tools/|backend/(scripts|tmp)/|frontend/scripts/)|\.js\.map$|tsbuildinfo$|schema\.postgres|prepare-postgres|RAILWAY|render\.yaml|SampleComponent|OAUTH' | wc -l
 ```
 
 Expected: `0`. (`infra/` itself stays until Task 10.)
@@ -281,12 +281,18 @@ devlog.md
 Run:
 
 ```bash
-git check-ignore -v backend/.env.test frontend/next-env.d.ts backend/uploads/x.png .env
-git check-ignore -v .env.example backend/.env.example || echo "examples not ignored (correct)"
-git status --short | grep -v '^D ' | grep -v '^M  .gitignore' || echo "only deletions and .gitignore staged"
+for f in .env backend/.env.test backend/uploads/x.png frontend/next-env.d.ts; do
+  git check-ignore -q "$f" && echo "ignored:     $f" || echo "NOT IGNORED: $f"
+done
+for f in backend/.env.example frontend/.env.example infra/.env.example; do
+  git check-ignore -q "$f" && echo "IGNORED:     $f" || echo "not ignored: $f"
+done
+git status --short
 ```
 
-Expected: four matched lines for the first command; the second prints the fallback text; the third prints the fallback text.
+Expected: the first loop prints four `ignored:` lines; the second prints three `not ignored:` lines; `git status --short` lists only the staged deletions plus an unstaged ` M .gitignore`.
+
+Use `check-ignore -q` rather than `-v`: with `-v` the exit status is 0 whenever any pattern matches, including a negation, so a `!`-matched path looks ignored when it is not.
 
 - [ ] **Step 4: Commit**
 
