@@ -28,6 +28,9 @@ backend/uploads/
 *.log
 npm-debug.log*
 
+# Agent workflow scratch (plans keep their ledgers here)
+.superpowers/
+
 # OS and editors
 .DS_Store
 Thumbs.db
