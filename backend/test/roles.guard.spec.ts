@@ -79,7 +79,6 @@ describe('RolesGuard (Unit)', () => {
         user: undefined,
       });
 
-      // Disable test mode bypass
       const originalEnv = process.env.NODE_ENV;
       const originalDb = process.env.DATABASE_URL;
       process.env.NODE_ENV = 'production';

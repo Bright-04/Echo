@@ -32,7 +32,7 @@ const maybeIt: jest.It = (hasSocketClient ? it : it.skip) as jest.It;
 describe('WebSocket Gateway (e2e)', () => {
   let app: INestApplication;
   let baseURL: string;
-  // Environment loaded from .env.test via jest.setup.ts
+  // Test environment defaults are set directly in jest.setup.ts
   const NEXTAUTH_SECRET =
     process.env.TEST_NEXTAUTH_SECRET || process.env.NEXTAUTH_SECRET || 'test-secret';
 
@@ -110,7 +110,6 @@ describe('WebSocket Gateway (e2e)', () => {
           done = true;
           client.disconnect();
           // If it connected, auth middleware failed — test fails via resolve throwing
-
           throw new Error('Should not connect without token');
         }
       });

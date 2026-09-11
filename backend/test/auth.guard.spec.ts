@@ -8,7 +8,7 @@ describe('JwtAuthGuard (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    // Environment loaded from .env.test via jest.setup.ts
+    // Test environment defaults are set directly in jest.setup.ts
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

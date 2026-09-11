@@ -11,7 +11,7 @@ describe('ServersController (e2e)', () => {
   let authToken: string;
 
   beforeAll(async () => {
-    // Environment loaded from .env.test via jest.setup.ts
+    // Test environment defaults are set directly in jest.setup.ts
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
