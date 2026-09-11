@@ -11,6 +11,9 @@
 import type { NextAuthOptions } from 'next-auth';
 import type { JWT } from 'next-auth/jwt';
 import type { Session } from 'next-auth';
+import GoogleProvider from 'next-auth/providers/google';
+import GithubProvider from 'next-auth/providers/github';
+import CredentialsProvider from 'next-auth/providers/credentials';
 
 export function getAuthOptions(): NextAuthOptions {
   const { NEXTAUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GITHUB_ID, GITHUB_SECRET } =
@@ -21,16 +24,6 @@ export function getAuthOptions(): NextAuthOptions {
   if (!NEXTAUTH_SECRET) {
     throw new Error('NextAuth configuration error — missing env var: NEXTAUTH_SECRET');
   }
-
-  // Lazy require providers to keep this file safe for some tooling that
-  // may evaluate it in environments without Node resolution for ESM.
-  // NextAuth exposes providers as default exports.
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const GoogleProvider = require('next-auth/providers/google').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const GithubProvider = require('next-auth/providers/github').default;
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const CredentialsProvider = require('next-auth/providers/credentials').default;
 
   const providers: NonNullable<NextAuthOptions['providers']> = [];
 
