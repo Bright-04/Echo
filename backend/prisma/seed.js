@@ -1,78 +1,83 @@
 #!/usr/bin/env node
 /**
- * Simple Prisma seed script for local development.
- * Creates demo users, a demo server, a 'general' channel and a welcome message.
+ * Demo seed. Runs only when SEED_DEMO=true and the users table is empty.
+ * Creates two users, one server, a public and a private channel, and a few
+ * messages so a fresh Compose stack has something to show.
  */
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { PrismaClient } = require('@prisma/client');
+const bcrypt = require('bcrypt');
 
 const prisma = new PrismaClient();
 
+const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'demo-password';
+
 async function main() {
-  console.log('Running seed...');
+  if (process.env.SEED_DEMO !== 'true') {
+    console.log('seed: SEED_DEMO is not "true", skipping');
+    return;
+  }
 
-  // Create or ensure demo users
-  const admin = await prisma.user.upsert({
-    where: { email: 'admin@example.com' },
-    update: {},
-    create: { email: 'admin@example.com', name: 'Admin' },
+  const existing = await prisma.user.count();
+  if (existing > 0) {
+    console.log(`seed: ${existing} user(s) already present, skipping`);
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+
+  const alice = await prisma.user.create({
+    data: { username: 'alice', email: 'alice@example.com', name: 'Alice', password: passwordHash },
+  });
+  const bob = await prisma.user.create({
+    data: { username: 'bob', email: 'bob@example.com', name: 'Bob', password: passwordHash },
   });
 
-  await prisma.user.upsert({
-    where: { email: 'you@example.com' },
-    update: {},
-    create: { email: 'you@example.com', name: 'You' },
+  const server = await prisma.server.create({
+    data: {
+      name: 'Echo Demo',
+      description: 'A seeded server to explore Echo.',
+      ownerId: alice.id,
+      members: {
+        create: [
+          { userId: alice.id, role: 'OWNER' },
+          { userId: bob.id, role: 'MEMBER' },
+        ],
+      },
+    },
   });
 
-  // Create a demo server (no unique constraint on name, so use findFirst/create)
-  let server = await prisma.server.findFirst({ where: { name: 'Demo Server' } });
-  if (!server) {
-    server = await prisma.server.create({ data: { name: 'Demo Server', ownerId: admin.id } });
-    console.log('Created server:', server.id);
+  const general = await prisma.channel.create({
+    data: { serverId: server.id, name: 'general', description: 'Public chat', isPublic: true },
+  });
 
-    // Create ServerMember with OWNER role for admin
-    await prisma.serverMember.create({
-      data: {
-        userId: admin.id,
-        serverId: server.id,
-        role: 'OWNER',
+  await prisma.channel.create({
+    data: {
+      serverId: server.id,
+      name: 'staff',
+      description: 'Private channel, owner only',
+      isPublic: false,
+      members: { create: [{ userId: alice.id }] },
+    },
+  });
+
+  await prisma.message.createMany({
+    data: [
+      { channelId: general.id, authorId: alice.id, content: 'Welcome to Echo!' },
+      { channelId: general.id, authorId: bob.id, content: 'Hi Alice, the demo works.' },
+      {
+        channelId: general.id,
+        authorId: alice.id,
+        content: 'Sign in as bob in another browser to chat live.',
       },
-    });
-    console.log('Created ServerMember for admin as OWNER');
-  }
+    ],
+  });
 
-  // Create or find a 'general' channel for the demo server
-  let channel = await prisma.channel.findFirst({ where: { name: 'general', serverId: server.id } });
-  if (!channel) {
-    channel = await prisma.channel.create({
-      data: { serverId: server.id, name: 'general', type: 'text' },
-    });
-  }
-
-  // Create a welcome message
-  const existing = await prisma.message.findFirst({ where: { channelId: channel.id } });
-  if (!existing) {
-    const msg = await prisma.message.create({
-      data: {
-        channelId: channel.id,
-        authorId: admin.id,
-        content: 'Welcome to Echo! This is a seeded demo message.',
-      },
-    });
-    console.log('Created message:', msg.id);
-  } else {
-    console.log('Message already exists, skipping create.');
-  }
-
-  console.log('Seed complete: server=', server.id, 'channel=', channel.id);
+  console.log('seed: created users alice and bob, server "Echo Demo", channels general and staff');
 }
 
 main()
-  .catch((e) => {
-    // eslint-disable-next-line no-console
-    console.error('Seed error', e);
+  .catch((err) => {
+    console.error('seed: failed', err);
     process.exit(1);
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .finally(() => prisma.$disconnect());
