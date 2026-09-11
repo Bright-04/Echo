@@ -5,7 +5,6 @@ import { ConfigModule } from '@nestjs/config';
 let hasSocketClient = true;
 let io: (url: string, opts?: Record<string, unknown>) => SocketClient;
 try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const mod = require('socket.io-client');
   io = mod.io ?? mod;
 } catch {
@@ -111,7 +110,7 @@ describe('WebSocket Gateway (e2e)', () => {
           done = true;
           client.disconnect();
           // If it connected, auth middleware failed — test fails via resolve throwing
-          // eslint-disable-next-line no-throw-literal
+
           throw new Error('Should not connect without token');
         }
       });
@@ -321,8 +320,8 @@ describe('WebSocket Gateway (e2e)', () => {
     // Disconnect client2
     client2.disconnect();
 
-    // Wait for offline update
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    // Must exceed the gateway's 1000ms offline grace period, or this races the delayed presence update.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
     const offlineUpdate = presenceUpdates.find(
       (u) => u.userId === userId2 && u.status === 'offline',
     );
