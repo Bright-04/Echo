@@ -1,4 +1,3 @@
-import React from 'react';
 import ClientChannel from './client';
 
 type PromiseParams = Promise<{ channelId?: string } | undefined> | undefined;

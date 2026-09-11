@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { getServerById } from '@/lib/api/servers';
 import { getChannelsByServer } from '@/lib/api/channels';

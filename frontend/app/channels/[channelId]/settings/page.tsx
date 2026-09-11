@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { Settings, Trash2, Save, ArrowLeft, Lock, Hash } from 'lucide-react';
 import { Button } from '@/components/ui/button';

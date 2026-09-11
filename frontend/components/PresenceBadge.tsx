@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { usePresence } from '../app/hooks/usePresence';
 import { formatDistanceToNow } from 'date-fns';
 

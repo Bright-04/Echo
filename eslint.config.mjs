@@ -32,18 +32,7 @@ export default [
       'no-console': 'warn',
       '@typescript-eslint/no-unused-vars': [
         'error',
-        {
-          argsIgnorePattern: '^_',
-          // '^React$' covers leftover `import React from 'react'` statements
-          // predating the automatic JSX runtime (enabled below via
-          // react.configs.flat['jsx-runtime']), which no longer references the
-          // `React` identifier. They're genuinely unused but span most of
-          // frontend/ (pages, components, tests) rather than any single file
-          // this slice is scoped to touch, so removing them file-by-file is out
-          // of scope here; ignore the identifier instead of editing each file.
-          varsIgnorePattern: '^_|^React$',
-          caughtErrors: 'none',
-        },
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' },
       ],
     },
   },
@@ -95,6 +84,8 @@ export default [
     // comment sits one line above the actual offending line (a pre-existing
     // mislocation) and out-of-scope to fix here since this file isn't
     // rewritten by any task in this slice.
+    // TEMP(slice-5): removed when the socket layer is rewritten into a
+    // SocketProvider and this hook is deleted.
     files: ['frontend/app/hooks/useSocket.ts'],
     rules: { 'react-hooks/refs': 'off' },
   },

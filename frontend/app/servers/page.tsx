@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 // Prevent static page generation - this page requires runtime data
 export const dynamic = 'force-dynamic';
