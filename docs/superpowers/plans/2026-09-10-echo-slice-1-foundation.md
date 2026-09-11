@@ -435,6 +435,7 @@ Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>"
   "devDependencies": {
     "@commitlint/cli": "^19.2.1",
     "@commitlint/config-conventional": "^19.1.0",
+    "concurrently": "^9.1.0",
     "@typescript-eslint/eslint-plugin": "^7.9.0",
     "@typescript-eslint/parser": "^7.9.0",
     "eslint": "^8.57.0",
@@ -632,7 +633,7 @@ npm run build --workspace backend
 NEXTAUTH_SECRET=build-time-placeholder NEXTAUTH_URL=http://localhost:3000 npm run build --workspace frontend
 ```
 
-Expected: all three exit 0. The placeholder env is required only because NextAuth evaluates its options during `next build`; slice 2 removes that need. If `next build` fails for a reason other than a missing env variable, stop and report; do not patch application code in this task.
+Expected: all three exit 0. The placeholder env is required only because NextAuth evaluates its options during `next build`; slice 2 removes that need. If `next build` fails only because ESLint runs inside the build, add `eslint: { ignoreDuringBuilds: true }` to the `nextConfig` object in `frontend/next.config.js` and include that file in this task's commit (Task 9 keeps the setting). For any other failure stop and report; do not patch application code in this task.
 
 - [ ] **Step 9: Commit**
 
@@ -669,7 +670,7 @@ Run:
 
 ```bash
 npm uninstall -D @typescript-eslint/eslint-plugin @typescript-eslint/parser eslint eslint-plugin-react eslint-plugin-react-hooks
-npm install -D eslint@^9 @eslint/js typescript-eslint eslint-plugin-react eslint-plugin-react-hooks eslint-config-prettier globals concurrently
+npm install -D eslint@^9 @eslint/js typescript-eslint eslint-plugin-react eslint-plugin-react-hooks eslint-config-prettier globals
 node -e "console.log(Object.keys(require('eslint-plugin-react-hooks').configs))"
 node -e "console.log(Object.keys(require('eslint-plugin-react').configs.flat))"
 ```
