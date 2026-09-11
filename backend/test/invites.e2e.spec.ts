@@ -17,11 +17,6 @@ describe('Invites (e2e)', () => {
   let serverId: string;
 
   beforeAll(async () => {
-    // Use main echo database
-    process.env.DATABASE_URL = `postgresql://echo:echo@localhost:5432/echo?schema=public`;
-    // Force production mode to enable RBAC checks
-    process.env.NODE_ENV = 'production';
-
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -83,8 +78,6 @@ describe('Invites (e2e)', () => {
   afterAll(async () => {
     await prisma.$disconnect();
     await app.close();
-    // Restore test mode
-    process.env.NODE_ENV = 'test';
   });
 
   describe('POST /invites/servers/:serverId (Create Invite)', () => {

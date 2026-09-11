@@ -1,16 +1,5 @@
-// Load test environment variables before tests run
-import { config } from 'dotenv';
-import { resolve } from 'path';
-
-// Load .env.test file
-config({ path: resolve(__dirname, '.env.test') });
-
-// Ensure DATABASE_URL is set for Prisma connections during tests
-if (process.env.TEST_DATABASE_URL && !process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
-}
-
-// Ensure NEXTAUTH_SECRET is set for JWT validation during tests
-if (process.env.TEST_NEXTAUTH_SECRET && !process.env.NEXTAUTH_SECRET) {
-  process.env.NEXTAUTH_SECRET = process.env.TEST_NEXTAUTH_SECRET;
-}
+// Deterministic, non-secret test environment. CI and local runs may override
+// DATABASE_URL; nothing here is a real credential.
+process.env.NODE_ENV = 'test';
+process.env.NEXTAUTH_SECRET ??= 'test-secret-not-for-production';
+process.env.DATABASE_URL ??= 'postgresql://echo:echo@localhost:5432/echo_test?schema=public';

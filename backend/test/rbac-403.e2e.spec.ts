@@ -34,11 +34,6 @@ describe('RBAC 403 Forbidden (e2e)', () => {
   let outsiderToken: string;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = `postgresql://echo:echo@localhost:5432/echo?schema=public`;
-    process.env.NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET || 'test-secret';
-    // Force production mode to enable RBAC checks
-    process.env.NODE_ENV = 'production';
-
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -58,8 +53,6 @@ describe('RBAC 403 Forbidden (e2e)', () => {
   });
 
   afterAll(async () => {
-    // Reset environment
-    process.env.NODE_ENV = 'test';
     await app.close();
   });
 
