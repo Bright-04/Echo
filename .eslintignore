@@ -1,9 +1,0 @@
-node_modules
-dist
-build
-.next
-coverage
-*.min.js
-backend/dist
-frontend/.next
-frontend/out
