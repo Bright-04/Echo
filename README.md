@@ -27,7 +27,11 @@ Demo accounts are seeded on first start (`SEED_DEMO=true` is the default in `doc
 | `alice`  | `demo-password` |
 | `bob`    | `demo-password` |
 
-To change secrets or ports, copy `.env.example` to `.env` and edit it.
+This stack runs on development defaults (including the secrets and passwords above) and ships
+debug endpoints; do not expose it beyond localhost.
+
+Copy `.env.example` to `.env` to override the Postgres port or the shared secrets; the api and web
+container ports (4000 and 3000) are fixed in `docker-compose.yml`.
 
 ## Local development
 
@@ -44,6 +48,9 @@ npm run dev
 
 `npm run dev` starts the API on port 4000 and the web app on port 3000.
 
+`NEXTAUTH_SECRET` must be set to the same value in `backend/.env` and `frontend/.env.local`; a
+mismatch lets sign-in appear to succeed but then every API call fails with 401.
+
 ## Quality checks
 
 ```bash
@@ -53,7 +60,8 @@ npm run typecheck     # TypeScript in every workspace
 npm test              # backend Jest suites (need DATABASE_URL) and frontend Vitest
 ```
 
-CI runs the same checks plus a Docker image build on every push and pull request to `main` and `develop`.
+CI runs lint, the format check, typecheck, the backend test suite against PostgreSQL, and a Docker
+image build on every push and pull request to `main` and `develop`.
 
 ## License
 
