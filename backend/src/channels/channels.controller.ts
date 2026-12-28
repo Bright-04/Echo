@@ -36,8 +36,9 @@ export class ChannelsController {
 
   @Post()
   async create(@Body() body: CreateChannelDto, @Req() req: { user: JwtUser }) {
-    await this.access.requireServerRole(extractUserId(req.user), body.serverId, 'ADMIN');
-    return this.channelsService.create(body);
+    const userId = extractUserId(req.user);
+    await this.access.requireServerRole(userId, body.serverId, 'ADMIN');
+    return this.channelsService.create(body, userId);
   }
 
   @Get(':id')
@@ -72,8 +73,10 @@ export class ChannelsController {
     @Body() dto: UpdateChannelDto,
     @Req() req: { user: JwtUser },
   ) {
-    await this.access.requireChannelManage(extractUserId(req.user), id);
-    return this.channelsService.update(id, dto);
+    const userId = extractUserId(req.user);
+    const { channel } = await this.access.requireChannelManage(userId, id);
+    const becomesPrivate = channel.isPublic && dto.isPublic === false;
+    return this.channelsService.update(id, dto, becomesPrivate ? userId : undefined);
   }
 
   // ==================== Channel Invites ====================
