@@ -152,10 +152,6 @@ describe('RBAC (e2e)', () => {
 
   describe('Server Operations', () => {
     it('should allow OWNER to delete server', async () => {
-      // Note: In test mode (NODE_ENV=test or SQLite), RolesGuard bypasses checks
-      // This test is more of a structure verification than actual RBAC enforcement
-      // To test real RBAC, run with PostgreSQL and NODE_ENV=production
-
       await request(app.getHttpServer())
         .delete(`/servers/${testServer.id}`)
         .set('Authorization', `Bearer ${ownerToken}`)
@@ -169,15 +165,11 @@ describe('RBAC (e2e)', () => {
     });
 
     it('should deny MEMBER from deleting server', async () => {
-      // This test will pass in test mode due to bypass
-      // Document expected behavior for production
       const response = await request(app.getHttpServer())
         .delete(`/servers/${testServer.id}`)
         .set('Authorization', `Bearer ${memberToken}`);
 
-      // In test mode, this will succeed (204)
-      // In production with PostgreSQL, this should return 403
-      expect([204, 403]).toContain(response.status);
+      expect(response.status).toBe(403);
     });
 
     it('should deny outsider from accessing server', async () => {
@@ -185,8 +177,7 @@ describe('RBAC (e2e)', () => {
         .get(`/servers/${testServer.id}`)
         .set('Authorization', `Bearer ${outsiderToken}`);
 
-      // In test mode, auth is bypassed
-      expect([200, 403]).toContain(response.status);
+      expect(response.status).toBe(403);
     });
   });
 
@@ -255,9 +246,7 @@ describe('RBAC (e2e)', () => {
         .set('Authorization', `Bearer ${memberToken}`)
         .send(newChannel);
 
-      // In test mode, this will succeed (201)
-      // In production with PostgreSQL, this should return 403
-      expect([201, 403]).toContain(response.status);
+      expect(response.status).toBe(403);
     });
 
     it('should deny MEMBER from deleting channel', async () => {
@@ -265,9 +254,7 @@ describe('RBAC (e2e)', () => {
         .delete(`/channels/${testChannel.id}`)
         .set('Authorization', `Bearer ${memberToken}`);
 
-      // In test mode, this will succeed (204)
-      // In production with PostgreSQL, this should return 403
-      expect([204, 403]).toContain(response.status);
+      expect(response.status).toBe(403);
     });
   });
 
@@ -309,9 +296,7 @@ describe('RBAC (e2e)', () => {
         .get(`/channels?serverId=${testServer.id}`)
         .set('Authorization', `Bearer ${outsiderToken}`);
 
-      // In test mode, auth is bypassed so this will succeed
-      // Document expected production behavior
-      expect([200, 403]).toContain(response.status);
+      expect(response.status).toBe(403);
     });
   });
 });

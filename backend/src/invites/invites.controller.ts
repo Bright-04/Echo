@@ -12,32 +12,31 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { InvitesService } from './invites.service';
 import { CreateInviteDto } from './dto/create-invite.dto';
-import { RolesGuard } from '../common/guards/roles.guard';
-import { Roles } from '../common/decorators/roles.decorator';
+import { AccessService } from '../common/access/access.service';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 
 @Controller('invites')
 @UseGuards(AuthGuard('jwt'))
 export class InvitesController {
-  constructor(private invitesService: InvitesService) {}
+  constructor(
+    private invitesService: InvitesService,
+    private access: AccessService,
+  ) {}
 
   @Post('servers/:serverId')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
   async createInvite(
     @Param('serverId') serverId: string,
     @Body() dto: CreateInviteDto,
     @Req() req: { user: JwtUser },
   ) {
     const userId = extractUserId(req.user);
-
+    await this.access.requireServerRole(userId, serverId, 'ADMIN');
     return this.invitesService.createInvite(serverId, userId, dto);
   }
 
   @Get('servers/:serverId/list')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async getServerInvites(@Param('serverId') serverId: string) {
+  async getServerInvites(@Param('serverId') serverId: string, @Req() req: { user: JwtUser }) {
+    await this.access.requireServerRole(extractUserId(req.user), serverId, 'ADMIN');
     return this.invitesService.getServerInvites(serverId);
   }
 
@@ -56,8 +55,8 @@ export class InvitesController {
   @Delete(':code')
   @HttpCode(204)
   async deleteInvite(@Param('code') code: string, @Req() req: { user: JwtUser }) {
-    const userId = extractUserId(req.user);
-
-    await this.invitesService.deleteInvite(code, userId);
+    const invite = await this.invitesService.getInviteByCode(code);
+    await this.access.requireServerRole(extractUserId(req.user), invite.serverId, 'ADMIN');
+    await this.invitesService.deleteInvite(code);
   }
 }

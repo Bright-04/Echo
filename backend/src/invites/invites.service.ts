@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  BadRequestException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateInviteDto } from './dto/create-invite.dto';
 import { Role, Prisma } from '@prisma/client';
@@ -22,17 +17,6 @@ export class InvitesService {
   }
 
   async createInvite(serverId: string, createdById: string, dto: CreateInviteDto) {
-    // Verify user has OWNER or ADMIN role
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId: createdById, serverId },
-      },
-    });
-
-    if (!membership || (membership.role !== Role.OWNER && membership.role !== Role.ADMIN)) {
-      throw new ForbiddenException('Only server owners and admins can create invites');
-    }
-
     // Generate unique invite code
     let code = this.generateInviteCode();
     let attempts = 0;
@@ -150,26 +134,7 @@ export class InvitesService {
     });
   }
 
-  async deleteInvite(code: string, userId: string) {
-    const invite = await this.prisma.serverInvite.findUnique({
-      where: { code },
-    });
-
-    if (!invite) {
-      throw new NotFoundException('Invite not found');
-    }
-
-    // Verify user has OWNER or ADMIN role
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId, serverId: invite.serverId },
-      },
-    });
-
-    if (!membership || (membership.role !== Role.OWNER && membership.role !== Role.ADMIN)) {
-      throw new ForbiddenException('Only server owners and admins can delete invites');
-    }
-
+  async deleteInvite(code: string) {
     return this.prisma.serverInvite.delete({ where: { code } });
   }
 

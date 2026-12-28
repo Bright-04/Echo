@@ -40,11 +40,11 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { Logger } from '@nestjs/common';
+import { HttpException, Logger } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service';
 import { MessagesService } from '../messages/messages.service';
 import { UsersService } from '../users/users.service';
-import { PrismaService } from '../prisma/prisma.service';
+import { AccessService, type ChannelAccess } from '../common/access/access.service';
 
 type JwtUserPayload = {
   sub?: string;
@@ -77,7 +77,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     private authService: AuthService,
     private messagesService: MessagesService,
     private usersService: UsersService,
-    private prisma: PrismaService,
+    private access: AccessService,
   ) {}
 
   afterInit(server: Server) {
@@ -185,53 +185,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'channelId required' };
     }
 
-    // Verify user has access to this channel (including private channel check)
-    try {
-      const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-      const userId =
-        typeof jwt === 'object'
-          ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
-          : null;
-
-      if (!userId || typeof userId !== 'string') {
-        return { ok: false, error: 'Authentication required' };
-      }
-
-      const channel = await this.prisma.channel.findUnique({
-        where: { id: channelId },
-        select: {
-          serverId: true,
-          isPublic: true,
-          server: {
-            select: {
-              members: {
-                where: { userId },
-              },
-            },
-          },
-          members: {
-            where: { userId },
-          },
-        },
-      });
-
-      if (!channel) {
-        return { ok: false, error: 'Channel not found' };
-      }
-
-      // Must be a server member
-      if (channel.server.members.length === 0) {
-        return { ok: false, error: 'You are not a member of this server' };
-      }
-
-      // If private channel, must be a channel member
-      if (!channel.isPublic && channel.members.length === 0) {
-        return { ok: false, error: 'You do not have access to this private channel' };
-      }
-    } catch (err) {
-      this.logger.error('Error verifying channel access:', err);
-      return { ok: false, error: 'Failed to verify channel access' };
+    const userId = this.extractUserId(client.data?.jwt);
+    if (!userId) {
+      return { ok: false, error: 'Authentication required' };
     }
+
+    const access = await this.checkChannelAccess(userId, channelId);
+    if ('error' in access) return { ok: false, error: access.error };
 
     const room = this.roomFor(channelId);
     try {
@@ -257,54 +217,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'content required' };
     }
 
-    // Extract authorId from JWT sub (user ID)
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const authorId =
-      typeof jwt === 'object'
-        ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
-        : null;
-
-    if (!authorId || typeof authorId !== 'string') {
+    const authorId = this.extractUserId(client.data?.jwt);
+    if (!authorId) {
       return { ok: false, error: 'Authentication required' };
     }
 
-    // Verify user has access to this channel (including private channel check)
-    try {
-      const channel = await this.prisma.channel.findUnique({
-        where: { id: channelId },
-        select: {
-          serverId: true,
-          isPublic: true,
-          server: {
-            select: {
-              members: {
-                where: { userId: authorId },
-              },
-            },
-          },
-          members: {
-            where: { userId: authorId },
-          },
-        },
-      });
-
-      if (!channel) {
-        return { ok: false, error: 'Channel not found' };
-      }
-
-      // Must be a server member
-      if (channel.server.members.length === 0) {
-        return { ok: false, error: 'You are not a member of this server' };
-      }
-
-      // If private channel, must be a channel member
-      if (!channel.isPublic && channel.members.length === 0) {
-        return { ok: false, error: 'You do not have access to this private channel' };
-      }
-    } catch (err) {
-      this.logger.error('Error verifying channel access for message send:', err);
-      return { ok: false, error: 'Failed to verify channel access' };
-    }
+    const access = await this.checkChannelAccess(authorId, channelId);
+    if ('error' in access) return { ok: false, error: access.error };
 
     const created = await this.messagesService.create({ channelId, content, authorId });
     const room = this.roomFor(channelId);
@@ -327,14 +246,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'content required' };
     }
 
-    // Extract userId from JWT
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId =
-      typeof jwt === 'object'
-        ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
-        : null;
-
-    if (!userId || typeof userId !== 'string') {
+    const userId = this.extractUserId(client.data?.jwt);
+    if (!userId) {
       return { ok: false, error: 'Authentication required' };
     }
 
@@ -348,6 +261,9 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       if (message.authorId !== userId) {
         return { ok: false, error: 'You can only edit your own messages' };
       }
+
+      const access = await this.checkChannelAccess(userId, message.channelId);
+      if ('error' in access) return { ok: false, error: access.error };
 
       // Check edit time window (15 minutes)
       const now = new Date();
@@ -387,14 +303,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'messageId required' };
     }
 
-    // Extract userId from JWT
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId =
-      typeof jwt === 'object'
-        ? jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null)
-        : null;
-
-    if (!userId || typeof userId !== 'string') {
+    const userId = this.extractUserId(client.data?.jwt);
+    if (!userId) {
       return { ok: false, error: 'Authentication required' };
     }
 
@@ -404,27 +314,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
         return { ok: false, error: 'Message not found' };
       }
 
-      // Get channel to check server membership
-      const channel = await this.prisma.channel.findUnique({
-        where: { id: message.channelId },
-        select: { serverId: true },
-      });
-
-      if (!channel) {
-        return { ok: false, error: 'Channel not found' };
-      }
-
-      // Check permissions: author OR admin/owner
-      const isAuthor = message.authorId === userId;
-      const membership = await this.prisma.serverMember.findUnique({
-        where: {
-          userId_serverId: { userId, serverId: channel.serverId },
-        },
-      });
-
-      const isAdmin = membership && (membership.role === 'ADMIN' || membership.role === 'OWNER');
-
-      if (!isAuthor && !isAdmin) {
+      if (!(await this.access.canManageMessage(userId, message))) {
         return { ok: false, error: 'You can only delete your own messages or be a server admin' };
       }
 
@@ -459,17 +349,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
     this.logger.debug(`[typing:start] User ${userId} in channel ${channelId}`);
 
-    // Verify user is member of the channel
-    try {
-      const hasAccess = await this.verifyChannelAccess(userId, channelId);
-      if (!hasAccess) {
-        this.logger.warn(`[typing:start] User ${userId} has no access to channel ${channelId}`);
-        return { ok: false, error: 'Access denied' };
-      }
-    } catch (err) {
-      this.logger.error('Error verifying channel access:', err);
-      return { ok: false, error: 'Failed to verify access' };
-    }
+    const access = await this.checkChannelAccess(userId, channelId);
+    if ('error' in access) return { ok: false, error: access.error };
 
     this.setTyping(channelId, userId, true);
     return { ok: true };
@@ -519,35 +400,18 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     return null;
   }
 
-  private async verifyChannelAccess(userId: string, channelId: string): Promise<boolean> {
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: channelId },
-      select: {
-        serverId: true,
-        isPublic: true,
-        server: {
-          select: {
-            members: {
-              where: { userId },
-            },
-          },
-        },
-        members: {
-          where: { userId },
-        },
-      },
-    });
-
-    if (!channel) return false;
-
-    // Must be a server member
-    if (channel.server.members.length === 0) return false;
-
-    // If public, server membership is enough
-    if (channel.isPublic) return true;
-
-    // If private, must be a channel member
-    return channel.members.length > 0;
+  /** AccessService reports refusals by throwing; socket acks need them as a value. */
+  private async checkChannelAccess(
+    userId: string,
+    channelId: string,
+  ): Promise<ChannelAccess | { error: string }> {
+    try {
+      return await this.access.requireChannelAccess(userId, channelId);
+    } catch (err) {
+      if (err instanceof HttpException) return { error: err.message };
+      this.logger.error('Error verifying channel access:', err);
+      return { error: 'Failed to verify channel access' };
+    }
   }
 
   private setTyping(channelId: string, userId: string, isTyping: boolean) {
@@ -654,28 +518,10 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'Authentication required' };
     }
 
-    // Verify channel exists and has voice/video enabled
-    try {
-      const channel = await this.prisma.channel.findUnique({
-        where: { id: channelId },
-        select: { voiceEnabled: true, videoEnabled: true },
-      });
-
-      if (!channel) {
-        return { ok: false, error: 'Channel not found' };
-      }
-
-      if (!channel.voiceEnabled && !channel.videoEnabled) {
-        return { ok: false, error: 'Voice/video not enabled for this channel' };
-      }
-
-      const hasAccess = await this.verifyChannelAccess(userId, channelId);
-      if (!hasAccess) {
-        return { ok: false, error: 'Access denied' };
-      }
-    } catch (err) {
-      this.logger.error('Error verifying voice channel access:', err);
-      return { ok: false, error: 'Failed to verify access' };
+    const access = await this.checkChannelAccess(userId, channelId);
+    if ('error' in access) return { ok: false, error: access.error };
+    if (!access.channel.voiceEnabled && !access.channel.videoEnabled) {
+      return { ok: false, error: 'Voice/video not enabled for this channel' };
     }
 
     // Add user to voice channel

@@ -15,8 +15,7 @@ import {
   Patch,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Roles } from '../common/decorators/roles.decorator';
-import { RolesGuard } from '../common/guards/roles.guard';
+import { AccessService } from '../common/access/access.service';
 import { ChannelsService } from './channels.service';
 import { CreateChannelDto } from './dto/create-channel.dto';
 import { UpdateChannelDto } from './dto/update-channel.dto';
@@ -32,62 +31,27 @@ export class ChannelsController {
     private channelsService: ChannelsService,
     private prisma: PrismaService,
     private realtimeGateway: RealtimeGateway,
+    private access: AccessService,
   ) {}
 
   @Post()
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async create(@Body() body: CreateChannelDto) {
-    // Debug: log incoming payload to help diagnose 500s
-    // eslint-disable-next-line no-console
-    console.log('ChannelsController.create payload', body);
-    try {
-      return await this.channelsService.create(body);
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('ChannelsController.create error', err);
-      throw err;
-    }
+  async create(@Body() body: CreateChannelDto, @Req() req: { user: JwtUser }) {
+    await this.access.requireServerRole(extractUserId(req.user), body.serverId, 'ADMIN');
+    return this.channelsService.create(body);
   }
 
   @Get(':id')
   async findById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
-    const c = await this.channelsService.findById(id);
-    if (!c) throw new NotFoundException('Channel not found');
-
-    // Verify user has access to this channel
-    const userId = extractUserId(req.user);
-    const hasAccess = await this.channelsService.checkChannelAccess(id, userId);
-
-    if (!hasAccess) {
-      throw new ForbiddenException(
-        'You do not have access to this channel. It may be private or you may not be a member of the server.',
-      );
-    }
-
-    return c;
+    const { channel } = await this.access.requireChannelAccess(extractUserId(req.user), id);
+    return channel;
   }
 
   @Get()
   async list(@Req() req: { user: JwtUser }, @Query('serverId') serverId?: string) {
-    // Extract userId from JWT
     const userId = extractUserId(req.user);
 
     if (serverId) {
-      // Verify user is member of the requested server
-      const membership = await this.prisma.serverMember.findUnique({
-        where: {
-          userId_serverId: {
-            userId,
-            serverId,
-          },
-        },
-      });
-
-      if (!membership) {
-        throw new ForbiddenException('You are not a member of this server');
-      }
-
+      await this.access.requireServerMember(userId, serverId);
       return this.channelsService.findByServer(serverId, userId);
     }
 
@@ -97,61 +61,49 @@ export class ChannelsController {
 
   @Delete(':id')
   @HttpCode(204)
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async deleteById(@Param('id') id: string) {
-    const c = await this.channelsService.findById(id);
-    if (!c) throw new NotFoundException('Channel not found');
-
-    // RolesGuard already verified membership and permissions
+  async deleteById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    await this.access.requireChannelManage(extractUserId(req.user), id);
     await this.channelsService.deleteById(id);
   }
 
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async update(@Param('id') id: string, @Body() dto: UpdateChannelDto) {
-    const channel = await this.channelsService.findById(id);
-    if (!channel) throw new NotFoundException('Channel not found');
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateChannelDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    await this.access.requireChannelManage(extractUserId(req.user), id);
     return this.channelsService.update(id, dto);
   }
 
   // ==================== Channel Invites ====================
 
   @Post(':id/invites')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
   async createInvite(
     @Param('id') channelId: string,
     @Body() dto: CreateChannelInviteDto,
     @Req() req: { user: JwtUser },
   ) {
-    const channel = await this.channelsService.findById(channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
-
     const userId = extractUserId(req.user);
+    await this.access.requireChannelManage(userId, channelId);
     return this.channelsService.createInvite(channelId, userId, dto);
   }
 
   @Get(':id/invites')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async listInvites(@Param('id') channelId: string) {
-    const channel = await this.channelsService.findById(channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
-
+  async listInvites(@Param('id') channelId: string, @Req() req: { user: JwtUser }) {
+    await this.access.requireChannelManage(extractUserId(req.user), channelId);
     return this.channelsService.listInvites(channelId);
   }
 
   @Delete(':id/invites/:code')
   @HttpCode(204)
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async revokeInvite(@Param('id') channelId: string, @Param('code') code: string) {
-    const channel = await this.channelsService.findById(channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
-
-    await this.channelsService.revokeInvite(code);
+  async revokeInvite(
+    @Param('id') channelId: string,
+    @Param('code') code: string,
+    @Req() req: { user: JwtUser },
+  ) {
+    await this.access.requireChannelManage(extractUserId(req.user), channelId);
+    await this.channelsService.revokeInvite(channelId, code);
   }
 
   @Post('join/:code')
@@ -231,11 +183,12 @@ export class ChannelsController {
   // ==================== Channel Members ====================
 
   @Post(':id/members')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async addMember(@Param('id') channelId: string, @Body('userId') targetUserId: string) {
-    const channel = await this.channelsService.findById(channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
+  async addMember(
+    @Param('id') channelId: string,
+    @Body('userId') targetUserId: string,
+    @Req() req: { user: JwtUser },
+  ) {
+    const { channel } = await this.access.requireChannelManage(extractUserId(req.user), channelId);
 
     if (!targetUserId) {
       throw new BadRequestException('userId is required');
@@ -260,28 +213,18 @@ export class ChannelsController {
 
   @Get(':id/members')
   async listMembers(@Param('id') channelId: string, @Req() req: { user: JwtUser }) {
-    const channel = await this.channelsService.findById(channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
-
-    const userId = extractUserId(req.user);
-
-    // Verify user has access to this channel
-    const hasAccess = await this.channelsService.checkChannelAccess(channelId, userId);
-    if (!hasAccess) {
-      throw new ForbiddenException('You do not have access to this channel');
-    }
-
+    await this.access.requireChannelAccess(extractUserId(req.user), channelId);
     return this.channelsService.listMembers(channelId);
   }
 
   @Delete(':id/members/:userId')
   @HttpCode(204)
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async removeMember(@Param('id') channelId: string, @Param('userId') targetUserId: string) {
-    const channel = await this.channelsService.findById(channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
-
+  async removeMember(
+    @Param('id') channelId: string,
+    @Param('userId') targetUserId: string,
+    @Req() req: { user: JwtUser },
+  ) {
+    await this.access.requireChannelManage(extractUserId(req.user), channelId);
     await this.channelsService.removeMember(channelId, targetUserId);
   }
 
@@ -289,16 +232,7 @@ export class ChannelsController {
 
   @Get(':id/voice-state')
   async getVoiceState(@Param('id') channelId: string, @Req() req: { user: JwtUser }) {
-    const channel = await this.channelsService.findById(channelId);
-    if (!channel) throw new NotFoundException('Channel not found');
-
-    const userId = extractUserId(req.user);
-
-    // Verify user has access to this channel
-    const hasAccess = await this.channelsService.checkChannelAccess(channelId, userId);
-    if (!hasAccess) {
-      throw new ForbiddenException('You do not have access to this channel');
-    }
+    await this.access.requireChannelAccess(extractUserId(req.user), channelId);
 
     // Get users currently in the voice channel
     const userIds = this.realtimeGateway.getVoiceChannelUsers(channelId);
