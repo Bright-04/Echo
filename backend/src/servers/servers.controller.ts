@@ -16,8 +16,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
-import { Roles } from '../common/decorators/roles.decorator';
-import { RolesGuard } from '../common/guards/roles.guard';
+import { AccessService } from '../common/access/access.service';
 import { ServersService } from './servers.service';
 import { CreateServerDto } from './dto/create-server.dto';
 import { UpdateServerDto } from './dto/update-server.dto';
@@ -25,12 +24,15 @@ import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 import { Role } from '@prisma/client';
 import { StorageService } from '../storage/storage.service';
 
+const MAX_ICON_BYTES = 5 * 1024 * 1024;
+
 @Controller('servers')
 @UseGuards(AuthGuard('jwt'))
 export class ServersController {
   constructor(
     private serversService: ServersService,
     private storageService: StorageService,
+    private access: AccessService,
   ) {}
 
   @Post()
@@ -41,10 +43,9 @@ export class ServersController {
   }
 
   @Get(':id')
-  async findById(@Param('id') id: string) {
-    const s = await this.serversService.findById(id);
-    if (!s) throw new NotFoundException('Server not found');
-    return s;
+  async findById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    await this.access.requireServerMember(extractUserId(req.user), id);
+    return this.serversService.findById(id);
   }
 
   @Get()
@@ -55,37 +56,37 @@ export class ServersController {
 
   @Delete(':id')
   @HttpCode(204)
-  @UseGuards(RolesGuard)
-  @Roles('owner')
-  async deleteById(@Param('id') id: string) {
-    const s = await this.serversService.findById(id);
-    if (!s) throw new NotFoundException('Server not found');
-
-    // RolesGuard will verify user is OWNER before allowing deletion
+  async deleteById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    await this.access.requireServerRole(extractUserId(req.user), id, Role.OWNER);
     await this.serversService.deleteById(id);
   }
 
   @Get(':id/members')
-  async getMembers(@Param('id') id: string) {
-    const server = await this.serversService.findById(id);
-    if (!server) throw new NotFoundException('Server not found');
+  async getMembers(@Param('id') id: string, @Req() req: { user: JwtUser }) {
+    await this.access.requireServerMember(extractUserId(req.user), id);
     return this.serversService.getServerMembers(id);
   }
 
   @Patch(':id')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async update(@Param('id') id: string, @Body() dto: UpdateServerDto) {
-    const server = await this.serversService.findById(id);
-    if (!server) throw new NotFoundException('Server not found');
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateServerDto,
+    @Req() req: { user: JwtUser },
+  ) {
+    await this.access.requireServerRole(extractUserId(req.user), id, Role.ADMIN);
     return this.serversService.update(id, dto);
   }
 
   @Post(':id/icon')
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  @UseInterceptors(FileInterceptor('file'))
-  async uploadIcon(@Param('id') serverId: string, @UploadedFile() file: Express.Multer.File) {
+  // Interceptors run before the handler, so cap what a caller can make us buffer
+  // before their role is checked.
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_ICON_BYTES } }))
+  async uploadIcon(
+    @Param('id') serverId: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Req() req: { user: JwtUser },
+  ) {
+    await this.access.requireServerRole(extractUserId(req.user), serverId, Role.ADMIN);
     const server = await this.serversService.findById(serverId);
     if (!server) throw new NotFoundException('Server not found');
 
@@ -120,11 +121,17 @@ export class ServersController {
 
   @Delete(':id/members/:userId')
   @HttpCode(204)
-  @UseGuards(RolesGuard)
-  @Roles('owner', 'admin')
-  async kickMember(@Param('id') serverId: string, @Param('userId') userId: string) {
-    const server = await this.serversService.findById(serverId);
-    if (!server) throw new NotFoundException('Server not found');
+  async kickMember(
+    @Param('id') serverId: string,
+    @Param('userId') userId: string,
+    @Req() req: { user: JwtUser },
+  ) {
+    const actor = await this.access.requireServerRole(
+      extractUserId(req.user),
+      serverId,
+      Role.ADMIN,
+    );
+    await this.access.requireOutranks(actor, userId);
 
     try {
       await this.serversService.removeMember(serverId, userId);
@@ -136,15 +143,13 @@ export class ServersController {
   }
 
   @Patch(':id/members/:userId')
-  @UseGuards(RolesGuard)
-  @Roles('owner')
   async changeRole(
     @Param('id') serverId: string,
     @Param('userId') userId: string,
     @Body() dto: { role: Role },
+    @Req() req: { user: JwtUser },
   ) {
-    const server = await this.serversService.findById(serverId);
-    if (!server) throw new NotFoundException('Server not found');
+    await this.access.requireServerRole(extractUserId(req.user), serverId, Role.OWNER);
 
     try {
       return await this.serversService.updateMemberRole(serverId, userId, dto.role);

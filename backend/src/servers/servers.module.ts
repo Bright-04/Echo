@@ -3,11 +3,11 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { StorageModule } from '../storage/storage.module';
 import { ServersService } from './servers.service';
 import { ServersController } from './servers.controller';
-import { RolesGuard } from '../common/guards/roles.guard';
+import { AccessModule } from '../common/access/access.module';
 
 @Module({
-  imports: [PrismaModule, StorageModule],
-  providers: [ServersService, RolesGuard],
+  imports: [PrismaModule, StorageModule, AccessModule],
+  providers: [ServersService],
   controllers: [ServersController],
   exports: [ServersService],
 })
