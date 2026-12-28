@@ -3,6 +3,7 @@ import type { Request } from 'express';
 import type { JwtPayload } from 'jsonwebtoken';
 import { AuthGuard } from '@nestjs/passport';
 import { UsersService } from './users/users.service';
+import { toUserProfile } from './users/user.mapper';
 
 type AuthenticatedRequest = Request & { user?: JwtPayload | string };
 
@@ -29,7 +30,7 @@ export class ProtectedController {
 
       if (email) {
         const dbUser = await this.usersService.findByEmail(email);
-        return { ok: true, user: dbUser ?? payload };
+        return { ok: true, user: dbUser ? toUserProfile(dbUser) : payload };
       }
     } catch (e) {
       // ignore DB errors and fall back to returning raw payload
