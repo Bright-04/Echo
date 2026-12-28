@@ -20,6 +20,7 @@ import { MessagesService } from './messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { Patch } from '@nestjs/common';
+import { AccessService } from '../common/access/access.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 import { StorageService } from '../storage/storage.service';
@@ -31,108 +32,33 @@ export class MessagesController {
     private messagesService: MessagesService,
     private prisma: PrismaService,
     private storageService: StorageService,
+    private access: AccessService,
   ) {}
 
   @Post('channels/:channelId/messages')
   async create(
     @Param('channelId') channelId: string,
-    @Body() body: Omit<CreateMessageDto, 'channelId'>,
+    @Body() body: CreateMessageDto,
     @Req() req: { user: JwtUser },
   ) {
-    // Extract userId from JWT
     const userId = extractUserId(req.user);
-
-    // Get channel to find serverId
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: channelId },
-      select: { serverId: true },
-    });
-
-    if (!channel) {
-      throw new NotFoundException('Channel not found');
-    }
-
-    // Verify user is a member of the server
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId, serverId: channel.serverId },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException('You must be a member of this server to send messages');
-    }
-
-    return this.messagesService.create({ ...body, channelId, authorId: userId });
+    await this.access.requireChannelAccess(userId, channelId);
+    return this.messagesService.create({ content: body.content, channelId, authorId: userId });
   }
 
   @Get('channels/:channelId/messages')
   async list(@Param('channelId') channelId: string, @Req() req: { user: JwtUser }) {
-    // Extract userId from JWT
-    const userId = extractUserId(req.user);
-
-    // Get channel to find serverId
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: channelId },
-      select: { serverId: true },
-    });
-
-    if (!channel) {
-      throw new NotFoundException('Channel not found');
-    }
-
-    // Verify user is a member of the server
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId, serverId: channel.serverId },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException('You must be a member of this server to view messages');
-    }
-
+    await this.access.requireChannelAccess(extractUserId(req.user), channelId);
     return this.messagesService.findByChannel(channelId);
   }
 
   @Delete('messages/:id')
   @HttpCode(204)
   async deleteById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
-    const m = await this.messagesService.findById(id);
-    if (!m) throw new NotFoundException('Message not found');
+    const message = await this.messagesService.findById(id);
+    if (!message) throw new NotFoundException('Message not found');
 
-    // Extract userId from JWT
-    const userId =
-      req.user.sub ||
-      (req.user.user && typeof req.user.user === 'object'
-        ? (req.user.user as Record<string, unknown>).id
-        : null);
-
-    if (!userId || typeof userId !== 'string') {
-      throw new ForbiddenException('User ID not found in token');
-    }
-
-    // Get channel to find serverId
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: m.channelId },
-      select: { serverId: true },
-    });
-
-    if (!channel) {
-      throw new NotFoundException('Channel not found');
-    }
-
-    // Check if user is message author OR server admin/owner
-    const isAuthor = m.authorId === userId;
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId, serverId: channel.serverId },
-      },
-    });
-
-    const isAdmin = membership && (membership.role === 'ADMIN' || membership.role === 'OWNER');
-
-    if (!isAuthor && !isAdmin) {
+    if (!(await this.access.canManageMessage(extractUserId(req.user), message))) {
       throw new ForbiddenException('You can only delete your own messages or be a server admin');
     }
 
@@ -155,6 +81,7 @@ export class MessagesController {
     if (m.authorId !== userId) {
       throw new ForbiddenException('You can only edit your own messages');
     }
+    await this.access.requireChannelAccess(userId, m.channelId);
 
     // Check if message is within 15-minute edit window
     const now = new Date();
@@ -191,6 +118,7 @@ export class MessagesController {
     if (message.authorId !== userId) {
       throw new ForbiddenException('You can only add attachments to your own messages');
     }
+    await this.access.requireChannelAccess(userId, message.channelId);
 
     if (!file) {
       throw new BadRequestException('No file uploaded');
@@ -228,26 +156,7 @@ export class MessagesController {
       throw new NotFoundException('Message not found');
     }
 
-    // Get channel to verify user has access
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: message.channelId },
-      select: { serverId: true },
-    });
-
-    if (!channel) {
-      throw new NotFoundException('Channel not found');
-    }
-
-    const userId = extractUserId(req.user);
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId, serverId: channel.serverId },
-      },
-    });
-
-    if (!membership) {
-      throw new ForbiddenException('You must be a member of this server to view attachments');
-    }
+    await this.access.requireChannelAccess(extractUserId(req.user), message.channelId);
 
     // Get all attachments for the message
     const attachments = await this.prisma.attachment.findMany({
@@ -271,29 +180,7 @@ export class MessagesController {
       throw new NotFoundException('Attachment not found');
     }
 
-    const userId = extractUserId(req.user);
-
-    // Verify user is message author or server admin/owner
-    const isAuthor = attachment.message.authorId === userId;
-
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: attachment.message.channelId },
-      select: { serverId: true },
-    });
-
-    if (!channel) {
-      throw new NotFoundException('Channel not found');
-    }
-
-    const membership = await this.prisma.serverMember.findUnique({
-      where: {
-        userId_serverId: { userId, serverId: channel.serverId },
-      },
-    });
-
-    const isAdmin = membership && (membership.role === 'ADMIN' || membership.role === 'OWNER');
-
-    if (!isAuthor && !isAdmin) {
+    if (!(await this.access.canManageMessage(extractUserId(req.user), attachment.message))) {
       throw new ForbiddenException('You can only delete your own attachments or be a server admin');
     }
 

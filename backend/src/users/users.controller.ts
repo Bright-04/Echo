@@ -17,7 +17,9 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { UsersService, CreateUserDto, UpdateUserDto } from './users.service';
+import { UsersService, UpdateUserDto } from './users.service';
+import { CreateUserDto } from './dto/create-user.dto';
+import { toUserProfile } from './user.mapper';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 import { StorageService } from '../storage/storage.service';
 
@@ -28,10 +30,12 @@ export class UsersController {
     private storageService: StorageService,
   ) {}
 
-  // Public endpoint for user registration (OAuth and credentials flows)
+  // Public: the web app's OAuth callback calls this before the user has a token.
+  // Anyone can call it with any email, so it returns only the id that flow needs.
   @Post()
   async create(@Body() body: CreateUserDto) {
-    return this.usersService.create(body);
+    const { id, email } = await this.usersService.create(body);
+    return { id, email };
   }
 
   // Public endpoint for checking username availability
@@ -41,12 +45,16 @@ export class UsersController {
     return { available: !user, username };
   }
 
-  // Public endpoint for checking if user exists (used during auth flow)
+  // Protected: your own profile only. Compares against the caller's email rather
+  // than looking up the one in the URL, so it cannot reveal which accounts exist.
   @Get(':email')
-  async findByEmail(@Param('email') email: string) {
-    const user = await this.usersService.findByEmail(email);
-    if (!user) throw new NotFoundException('User not found');
-    return user;
+  @UseGuards(AuthGuard('jwt'))
+  async findByEmail(@Param('email') email: string, @Req() req: { user: JwtUser }) {
+    const user = await this.usersService.findById(extractUserId(req.user));
+    if (user?.email !== email) {
+      throw new ForbiddenException('You can only view your own profile');
+    }
+    return toUserProfile(user);
   }
 
   // Protected: Return current user's profile only
@@ -57,7 +65,7 @@ export class UsersController {
 
     const user = await this.usersService.findById(userId);
     if (!user) throw new NotFoundException('User not found');
-    return user;
+    return toUserProfile(user);
   }
 
   // Protected: Update user profile by email
@@ -78,7 +86,7 @@ export class UsersController {
       throw new ForbiddenException('You can only update your own profile');
     }
 
-    return this.usersService.updateByEmail(email, body);
+    return toUserProfile(await this.usersService.updateByEmail(email, body));
   }
 
   // Protected: Users can only delete their own account

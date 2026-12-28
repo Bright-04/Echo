@@ -51,7 +51,7 @@ describe('UsersController (e2e)', () => {
     }
   });
 
-  it('POST /users -> 201 and GET /users/:email -> 200', async () => {
+  it('creates a user, then reads and deletes the caller', async () => {
     const email = `e2e+${Date.now()}@example.com`;
     const payload = { email, name: 'E2E User' };
 
@@ -60,15 +60,6 @@ describe('UsersController (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .send(payload)
       .expect(201)
-      .then((res: Response) => {
-        expect(res.body).toBeDefined();
-        expect(res.body.email).toBe(email);
-      });
-
-    await request(app.getHttpServer())
-      .get(`/users/${encodeURIComponent(email)}`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200)
       .then((res: Response) => {
         expect(res.body).toBeDefined();
         expect(res.body.email).toBe(email);
@@ -91,7 +82,8 @@ describe('UsersController (e2e)', () => {
       .expect(204);
 
     await request(app.getHttpServer())
-      .get(`/users/${encodeURIComponent('test@example.com')}`)
+      .get('/users')
+      .set('Authorization', `Bearer ${authToken}`)
       .expect(404);
   });
 });

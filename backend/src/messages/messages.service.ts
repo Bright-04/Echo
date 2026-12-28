@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateMessageDto } from './dto/create-message.dto';
+
 @Injectable()
 export class MessagesService {
   constructor(private prisma: PrismaService) {}
 
-  async create(data: CreateMessageDto) {
+  async create(data: { channelId: string; authorId: string; content: string }) {
     return this.prisma.message.create({
       data,
       include: {

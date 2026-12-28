@@ -105,33 +105,6 @@ export class ChannelsService {
     });
   }
 
-  // ==================== Channel Access Control ====================
-
-  async checkChannelAccess(channelId: string, userId: string): Promise<boolean> {
-    const channel = await this.prisma.channel.findUnique({
-      where: { id: channelId },
-      include: {
-        server: {
-          include: {
-            members: { where: { userId } },
-          },
-        },
-        members: { where: { userId } },
-      },
-    });
-
-    if (!channel) return false;
-
-    // Must be a server member
-    if (channel.server.members.length === 0) return false;
-
-    // If public, server membership is enough
-    if (channel.isPublic) return true;
-
-    // If private, must be a channel member
-    return channel.members.length > 0;
-  }
-
   async findAllAccessibleForUser(userId: string) {
     // Return public channels from user's servers + private channels where user is a member
     const serverChannels = await this.prisma.channel.findMany({
@@ -201,9 +174,9 @@ export class ChannelsService {
     });
   }
 
-  async revokeInvite(code: string) {
+  async revokeInvite(channelId: string, code: string) {
     const invite = await this.prisma.channelInvite.findUnique({ where: { code } });
-    if (!invite) {
+    if (!invite || invite.channelId !== channelId) {
       throw new NotFoundException('Invite not found');
     }
 

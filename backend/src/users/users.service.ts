@@ -1,15 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
-
-export type CreateUserDto = {
-  email: string;
-  name?: string | null;
-  avatarUrl?: string | null;
-  username?: string;
-  password?: string;
-  isAdmin?: boolean;
-};
+import { CreateUserDto } from './dto/create-user.dto';
 
 export type UpdateUserDto = {
   name?: string;

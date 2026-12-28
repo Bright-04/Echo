@@ -268,27 +268,20 @@ describe('RBAC 403 Forbidden (e2e)', () => {
     });
   });
 
-  describe('Edge Cases - 403 Forbidden', () => {
-    it('should return 403 when server context cannot be determined', async () => {
-      // Try to create channel without serverId - guard runs before validation
-      const response = await request(app.getHttpServer())
+  describe('Requests that never reach a role check', () => {
+    it('should return 400 when creating a channel without a serverId', async () => {
+      await request(app.getHttpServer())
         .post('/channels')
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({ name: 'no-server-channel', type: 'text' })
-        .expect(403); // Guard rejects before validation
-
-      expect(response.body.message).toContain('Server context not found for role check');
+        .expect(400);
     });
 
-    it('should return 403 for non-existent server with valid member role elsewhere', async () => {
-      const fakeServerId = 'non-existent-server-id';
-
-      const response = await request(app.getHttpServer())
-        .delete(`/servers/${fakeServerId}`)
+    it('should return 404 for a server that does not exist', async () => {
+      await request(app.getHttpServer())
+        .delete('/servers/non-existent-server-id')
         .set('Authorization', `Bearer ${ownerToken}`)
-        .expect(403);
-
-      expect(response.body.message).toContain('not a member of this server');
+        .expect(404);
     });
   });
 
