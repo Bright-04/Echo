@@ -107,6 +107,7 @@ model Message {
   isDeleted Boolean  @default(false)
   attachments Attachment[]
 
+  @@index([channelId, createdAt, id])
   @@map("Message")
 }
 
@@ -121,6 +122,7 @@ model Attachment {
 
   message    Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
+  @@index([messageId])
   @@map("attachments")
 }
 

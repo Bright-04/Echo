@@ -4,6 +4,7 @@ import {
   Body,
   Get,
   Param,
+  Query,
   NotFoundException,
   Delete,
   HttpCode,
@@ -18,6 +19,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { MessagesService } from './messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
+import { ListMessagesDto } from './dto/list-messages.dto';
 import { UpdateMessageDto } from './dto/update-message.dto';
 import { Patch } from '@nestjs/common';
 import { AccessService } from '../common/access/access.service';
@@ -47,9 +49,13 @@ export class MessagesController {
   }
 
   @Get('channels/:channelId/messages')
-  async list(@Param('channelId') channelId: string, @Req() req: { user: JwtUser }) {
+  async list(
+    @Param('channelId') channelId: string,
+    @Query() query: ListMessagesDto,
+    @Req() req: { user: JwtUser },
+  ) {
     await this.access.requireChannelAccess(extractUserId(req.user), channelId);
-    return this.messagesService.findByChannel(channelId);
+    return this.messagesService.findPage(channelId, query);
   }
 
   @Delete('messages/:id')
