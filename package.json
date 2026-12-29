@@ -15,14 +15,16 @@
     "lint": "eslint . --max-warnings 17",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "test": "npm test --workspaces --if-present",
+    "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "prepare": "husky"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.2.1",
     "@commitlint/config-conventional": "^19.1.0",
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.1.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
