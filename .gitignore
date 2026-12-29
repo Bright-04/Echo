@@ -8,6 +8,7 @@ build/
 out/
 .next/
 *.tsbuildinfo
+__pycache__/
 frontend/next-env.d.ts
 frontend/build-output.txt
 
