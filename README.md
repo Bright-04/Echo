@@ -25,13 +25,34 @@ all of them do.
 
 ### Does it catch bugs?
 
-Three faults were planted in the running API. Each one failed the gate:
+[`seeded-bugs/`](seeded-bugs) holds 17 realistic bugs, one patch each. A
+[separate workflow](https://github.com/Bright-04/Echo/actions/workflows/seeded-bugs.yml) plants each one
+in its own copy of the app, runs the gate's checks against it, and fails if any bug gets through. It
+runs weekly and whenever the bugs change.
 
-| Planted fault                                   | Caught by                                                          |
-| ----------------------------------------------- | ------------------------------------------------------------------ |
-| Message paging removed                          | Load test: p95 for the newest messages went from 33 ms to 3,500 ms |
-| A kick tells the user but leaves them connected | End-to-end: the kicked user still received messages                |
-| Private channels open to the whole server       | End-to-end: an uninvited user got in                               |
+The whole list was committed before the gate ran against it. Two bugs, the kick and the whole history,
+are close to faults already tried by hand. **The first run caught 12 of 17.** Each miss then got a
+test, and **the gate now catches 17 of 17**.
+
+| Bug                                               | First run  | Caught by           |
+| ------------------------------------------------- | ---------- | ------------------- |
+| Private channels are listed for the whole server  | Caught     | End-to-end          |
+| A kicked member keeps receiving messages          | Caught     | Backend, end-to-end |
+| An admin can kick another admin                   | Caught     | Backend             |
+| An invite works one time more than its limit      | Caught     | Backend             |
+| Older pages skip messages sent at the same moment | Caught     | Backend             |
+| Opening a channel reads its whole history         | Caught     | Load                |
+| The index behind the message list is gone         | **Missed** | Backend, new test   |
+| A deleted message stays on screen for others      | **Missed** | Backend, new test   |
+| The 15-minute edit window lasts under a second    | **Missed** | Backend, new test   |
+| A typing notice lingers after a disconnect        | **Missed** | Backend, new test   |
+| Closing one of two tabs shows the user as offline | Caught     | Backend             |
+| Call signals reach people outside the call        | Caught     | Backend             |
+| Request logs contain emails and invite codes      | Caught     | Backend             |
+| The member list includes password hashes          | **Missed** | Backend, new test   |
+| A live message is shown twice                     | Caught     | Frontend            |
+| An open channel gets no live messages             | Caught     | End-to-end          |
+| A call never connects                             | Caught     | End-to-end          |
 
 Testing Echo this way also turned up real bugs, now fixed. Kicked users kept receiving messages, call
 signals could be sent to any user, the API logged part of its signing secret, and a Windows clone
@@ -109,11 +130,19 @@ docker compose exec -T db psql -U echo -d echo < load/seed.sql
 locust -f load/locustfile.py --headless --only-summary -H http://localhost:4000 -u 20 -r 10 -t 30s
 ```
 
+To plant one seeded bug and run a check against it (this uses its own Compose project and deletes it
+afterwards):
+
+```bash
+node seeded-bugs/run.mjs call-never-connects e2e
+```
+
 ## Known limits
 
 - Uploaded files are served without a sign-in check to anyone who has the link.
 - Calls use STUN only, so they can fail on strict networks.
 - Live state is kept in memory, so the API runs as a single instance.
+- Messages sent while your connection is down do not appear until you reload the channel.
 - Closing a call's tab while another Echo tab is open leaves you listed in the call.
 
 The original [design document](docs/superpowers/specs/2026-09-10-echo-rebuild-design.md) describes the
