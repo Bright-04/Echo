@@ -265,11 +265,11 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   // Follow new messages, but stay put when an edit or an older page changes the list.
   const newestMessageId = messages.at(-1)?.id;
   useEffect(() => {
-    if (!newestMessageId) return;
+    if (loading || !newestMessageId) return; // The list is not on the page while loading
     // Use setTimeout to ensure DOM has updated
     const timer = setTimeout(() => scrollToBottom(), 50);
     return () => clearTimeout(timer);
-  }, [newestMessageId]);
+  }, [newestMessageId, loading]);
 
   useLayoutEffect(() => {
     const area = scrollAreaRef.current;
