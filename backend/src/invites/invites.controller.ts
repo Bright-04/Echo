@@ -13,6 +13,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { InvitesService } from './invites.service';
 import { CreateInviteDto } from './dto/create-invite.dto';
 import { AccessService } from '../common/access/access.service';
+import { PresenceService } from '../realtime/presence.service';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 
 @Controller('invites')
@@ -21,6 +22,7 @@ export class InvitesController {
   constructor(
     private invitesService: InvitesService,
     private access: AccessService,
+    private presence: PresenceService,
   ) {}
 
   @Post('servers/:serverId')
@@ -48,8 +50,9 @@ export class InvitesController {
   @Post(':code/join')
   async joinServer(@Param('code') code: string, @Req() req: { user: JwtUser }) {
     const userId = extractUserId(req.user);
-
-    return this.invitesService.joinServerViaInvite(code, userId);
+    const member = await this.invitesService.joinServerViaInvite(code, userId);
+    await this.presence.announce(userId);
+    return member;
   }
 
   @Delete(':code')

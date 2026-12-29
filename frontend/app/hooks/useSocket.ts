@@ -65,6 +65,7 @@ export function useSocket(
   onTypingUpdate?: (event: TypingUpdateEvent) => void,
   onPresenceUpdate?: (event: PresenceUpdateEvent) => void,
   onReconnect?: () => void,
+  onChannelRemoved?: (event: { channelId: string }) => void,
 ) {
   const socketRef = useRef<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
@@ -74,6 +75,7 @@ export function useSocket(
   const onTypingUpdateRef = useRef(onTypingUpdate);
   const onPresenceUpdateRef = useRef(onPresenceUpdate);
   const onReconnectRef = useRef(onReconnect);
+  const onChannelRemovedRef = useRef(onChannelRemoved);
 
   // Keep the callback refs up to date
   useEffect(() => {
@@ -83,7 +85,16 @@ export function useSocket(
     onTypingUpdateRef.current = onTypingUpdate;
     onPresenceUpdateRef.current = onPresenceUpdate;
     onReconnectRef.current = onReconnect;
-  }, [onMessage, onMessageEdited, onMessageDeleted, onTypingUpdate, onPresenceUpdate, onReconnect]);
+    onChannelRemovedRef.current = onChannelRemoved;
+  }, [
+    onMessage,
+    onMessageEdited,
+    onMessageDeleted,
+    onTypingUpdate,
+    onPresenceUpdate,
+    onReconnect,
+    onChannelRemoved,
+  ]);
 
   useEffect(() => {
     let mounted = true;
@@ -174,6 +185,12 @@ export function useSocket(
         socket.on('presence:update', (event: PresenceUpdateEvent) => {
           if (mounted && onPresenceUpdateRef.current) {
             onPresenceUpdateRef.current(event);
+          }
+        });
+
+        socket.on('channel:removed', (event: { channelId: string }) => {
+          if (mounted && onChannelRemovedRef.current) {
+            onChannelRemovedRef.current(event);
           }
         });
 

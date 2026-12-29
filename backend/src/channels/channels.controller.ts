@@ -22,7 +22,8 @@ import { UpdateChannelDto } from './dto/update-channel.dto';
 import { CreateChannelInviteDto } from './dto/create-channel-invite.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
-import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { EvictionService } from '../realtime/eviction.service';
+import { VoiceService } from '../realtime/voice.service';
 
 @Controller('channels')
 @UseGuards(AuthGuard('jwt'))
@@ -30,7 +31,8 @@ export class ChannelsController {
   constructor(
     private channelsService: ChannelsService,
     private prisma: PrismaService,
-    private realtimeGateway: RealtimeGateway,
+    private voice: VoiceService,
+    private eviction: EvictionService,
     private access: AccessService,
   ) {}
 
@@ -65,6 +67,7 @@ export class ChannelsController {
   async deleteById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
     await this.access.requireChannelManage(extractUserId(req.user), id);
     await this.channelsService.deleteById(id);
+    await this.eviction.recheckChannels([id]);
   }
 
   @Patch(':id')
@@ -76,7 +79,9 @@ export class ChannelsController {
     const userId = extractUserId(req.user);
     const { channel } = await this.access.requireChannelManage(userId, id);
     const becomesPrivate = channel.isPublic && dto.isPublic === false;
-    return this.channelsService.update(id, dto, becomesPrivate ? userId : undefined);
+    const updated = await this.channelsService.update(id, dto, becomesPrivate ? userId : undefined);
+    if (becomesPrivate) await this.eviction.recheckChannels([id]);
+    return updated;
   }
 
   // ==================== Channel Invites ====================
@@ -229,6 +234,7 @@ export class ChannelsController {
   ) {
     await this.access.requireChannelManage(extractUserId(req.user), channelId);
     await this.channelsService.removeMember(channelId, targetUserId);
+    await this.eviction.recheckUser(targetUserId);
   }
 
   // ==================== Voice Channel State ====================
@@ -238,7 +244,7 @@ export class ChannelsController {
     await this.access.requireChannelAccess(extractUserId(req.user), channelId);
 
     // Get users currently in the voice channel
-    const userIds = this.realtimeGateway.getVoiceChannelUsers(channelId);
+    const userIds = this.voice.participants(channelId);
 
     // Fetch user details
     const users = await Promise.all(

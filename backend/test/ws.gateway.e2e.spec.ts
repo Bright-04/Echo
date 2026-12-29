@@ -275,6 +275,15 @@ describe('WebSocket Gateway (e2e)', () => {
     await prisma.user.create({ data: { id: userId1, email: email1, username: 'presenceuser1' } });
     await prisma.user.create({ data: { id: userId2, email: email2, username: 'presenceuser2' } });
 
+    // Presence is only visible to people who share a server
+    await prisma.server.create({
+      data: {
+        name: 'Presence Server',
+        ownerId: userId1,
+        members: { create: [{ userId: userId1, role: 'OWNER' }, { userId: userId2 }] },
+      },
+    });
+
     // Create JWT tokens
     const token1 = jwt.sign({ sub: userId1 }, NEXTAUTH_SECRET, { expiresIn: '1h' });
     const token2 = jwt.sign({ sub: userId2 }, NEXTAUTH_SECRET, { expiresIn: '1h' });

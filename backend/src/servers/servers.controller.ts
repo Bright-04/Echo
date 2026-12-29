@@ -23,6 +23,7 @@ import { UpdateServerDto } from './dto/update-server.dto';
 import { extractUserId, type JwtUser } from '../common/utils/extract-user';
 import { Role } from '@prisma/client';
 import { StorageService } from '../storage/storage.service';
+import { EvictionService } from '../realtime/eviction.service';
 
 const MAX_ICON_BYTES = 5 * 1024 * 1024;
 
@@ -33,6 +34,7 @@ export class ServersController {
     private serversService: ServersService,
     private storageService: StorageService,
     private access: AccessService,
+    private eviction: EvictionService,
   ) {}
 
   @Post()
@@ -58,7 +60,8 @@ export class ServersController {
   @HttpCode(204)
   async deleteById(@Param('id') id: string, @Req() req: { user: JwtUser }) {
     await this.access.requireServerRole(extractUserId(req.user), id, Role.OWNER);
-    await this.serversService.deleteById(id);
+    const channelIds = await this.serversService.deleteById(id);
+    await this.eviction.recheckChannels(channelIds);
   }
 
   @Get(':id/members')
@@ -140,6 +143,7 @@ export class ServersController {
         error instanceof Error ? error.message : 'Failed to remove member',
       );
     }
+    await this.eviction.recheckUser(userId);
   }
 
   @Patch(':id/members/:userId')
