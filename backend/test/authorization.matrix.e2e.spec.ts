@@ -176,7 +176,60 @@ const MATRIX: Row[] = [
     undefined,
     [401, 403, 403, 403, 204, 204],
   ],
+  ['view server invite', 'get', '/invites/srv-code', undefined, [401, 200, 200, 200, 200, 200]],
+  // Members get 400 because they are already in the server.
+  ['join server', 'post', '/invites/srv-code/join', undefined, [401, 201, 400, 400, 400, 400]],
+
+  // Anything scoped to the caller
+  ['list own servers', 'get', '/servers', undefined, [401, 200, 200, 200, 200, 200]],
+  ['create server', 'post', '/servers', { name: 'New' }, [401, 201, 201, 201, 201, 201]],
+  ['list own channels', 'get', '/channels', undefined, [401, 200, 200, 200, 200, 200]],
+  ['view own profile', 'get', '/users', undefined, [401, 200, 200, 200, 200, 200]],
+  ['view token owner', 'get', '/api/protected', undefined, [401, 200, 200, 200, 200, 200]],
+
+  // Another user's account. No file is sent, so the user themselves reaches the 400.
+  ['view a profile', 'get', '/users/member@example.com', undefined, [401, 403, 200, 403, 403, 403]],
+  [
+    'edit a profile',
+    'patch',
+    '/users/member@example.com',
+    { name: 'New' },
+    [401, 403, 200, 403, 403, 403],
+  ],
+  [
+    'delete an account',
+    'delete',
+    '/users/member@example.com',
+    undefined,
+    [401, 403, 204, 403, 403, 403],
+  ],
+  ['change an avatar', 'post', '/users/member/avatar', undefined, [401, 403, 400, 403, 403, 403]],
+  [
+    'attach a file',
+    'post',
+    '/messages/pub-msg/attachments',
+    undefined,
+    [401, 403, 400, 403, 403, 403],
+  ],
+  [
+    'join channel by invite',
+    'post',
+    '/channels/join/priv-code',
+    undefined,
+    [401, 403, 201, 201, 201, 201],
+  ],
 ];
+
+// Routes that need no sign-in. Anything not listed here must have a row above.
+const PUBLIC = [
+  'GET /health',
+  'POST /auth/login',
+  'POST /auth/register',
+  'POST /users',
+  'GET /users/check-username/:username',
+];
+
+type Layer = { regexp: RegExp; route?: { path: string; methods: Record<string, boolean> } };
 
 describe('Authorization matrix (e2e)', () => {
   let app: INestApplication;
@@ -190,6 +243,25 @@ describe('Authorization matrix (e2e)', () => {
   afterAll(async () => {
     await clearDatabase(prisma);
     await app.close();
+  });
+
+  it('covers every route in the app', () => {
+    const layers: Layer[] = app.getHttpAdapter().getInstance()._router.stack;
+    const routes = layers.flatMap(({ regexp, route }) =>
+      route
+        ? Object.keys(route.methods).map((method) => ({
+            method,
+            regexp,
+            name: `${method.toUpperCase()} ${route.path}`,
+          }))
+        : [],
+    );
+    const covered = MATRIX.map(([, method, path]) => {
+      const url = path.split('?')[0];
+      return routes.find((r) => r.method === method && r.regexp.test(url))?.name;
+    });
+    const missing = routes.map((r) => r.name).filter((name) => !covered.includes(name));
+    expect(missing.sort()).toEqual([...PUBLIC].sort());
   });
 
   const cases = MATRIX.flatMap(([action, method, path, body, statuses]) =>
