@@ -8,9 +8,11 @@
  * - client -> server: `typing:start` { channelId }
  * - client -> server: `typing:stop` { channelId }
  * - server -> client: `typing:update` { channelId, userId, username, isTyping }
- * - server -> client: `presence:update` { userId, status } - status: online|offline|away
+ * - server -> client: `presence:update` { userId, status } - status: online|offline,
+ *   only for users who share a server
+ * - server -> client: `channel:removed` { channelId } - access to an open channel was lost
  *
- * Voice/Video WebRTC events:
+ * Voice/Video WebRTC events (signals pass only between two people in the same call):
  * - client -> server: `voice:join` { channelId }
  * - client -> server: `voice:leave` { channelId }
  * - server -> client: `voice:user-joined` { channelId, userId, username }
@@ -37,19 +39,23 @@ import {
   OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
-  WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { HttpException, Logger } from '@nestjs/common';
+import { HttpException, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service';
 import { MessagesService } from '../messages/messages.service';
-import { UsersService } from '../users/users.service';
 import { AccessService, type ChannelAccess } from '../common/access/access.service';
+import { extractUserId, type JwtUser } from '../common/utils/extract-user';
+import { PresenceService } from './presence.service';
+import { RealtimeRooms } from './realtime.rooms';
+import { TypingService } from './typing.service';
+import { type VoiceSignal, VoiceService } from './voice.service';
 
-type JwtUserPayload = {
-  sub?: string;
-  user?: { id?: string; email?: string | null; name?: string | null };
-};
+/** A page reload or a short network drop reconnects within this time. */
+const RECONNECT_GRACE_MS = 1000;
+
+type ChannelBody = { channelId?: string };
+type SignalBody = ChannelBody & { targetUserId?: string };
 
 @WebSocketGateway({
   cors: {
@@ -57,37 +63,30 @@ type JwtUserPayload = {
     credentials: true,
   },
 })
-export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
-  @WebSocketServer()
-  server!: Server;
-
+export class RealtimeGateway
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
+{
   private readonly logger = new Logger(RealtimeGateway.name);
-
-  // In-memory presence storage (userId -> status)
-  // For production, consider using Redis for scalability
-  private presenceMap = new Map<string, 'online' | 'offline' | 'away'>();
-
-  // Typing indicator tracking (channelId -> Set<userId>)
-  private typingUsers = new Map<string, Map<string, NodeJS.Timeout>>();
-
-  // Voice channel tracking (channelId -> Set<userId>)
-  private voiceChannelUsers = new Map<string, Set<string>>();
+  private shuttingDown = false;
 
   constructor(
     private authService: AuthService,
     private messagesService: MessagesService,
-    private usersService: UsersService,
     private access: AccessService,
+    private rooms: RealtimeRooms,
+    private presence: PresenceService,
+    private typing: TypingService,
+    private voice: VoiceService,
   ) {}
 
   afterInit(server: Server) {
+    this.rooms.attach(server);
     // Attach a connection middleware to validate JWT during handshake
     server.use((socket: Socket, next: (err?: Error) => void) => {
       try {
         const token = this.extractToken(socket);
         if (!token) return next(new Error('Unauthorized'));
-        const payload = this.authService.verifyToken(token) as JwtUserPayload | string;
-        (socket.data ||= {}).jwt = payload;
+        socket.data.userId = extractUserId(this.authService.verifyToken(token) as JwtUser);
         return next();
       } catch (e) {
         return next(new Error('Unauthorized'));
@@ -96,111 +95,30 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     this.logger.log('RealtimeGateway initialized');
   }
 
-  handleConnection(client: Socket) {
-    this.logger.debug(`Client connected: ${client.id}`);
-
-    // Set user as online
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId = this.extractUserId(jwt);
-    if (userId) {
-      this.setPresence(userId, 'online');
-
-      // Send current presence state of all online users to the newly connected client
-      // This ensures the client knows about users who were already online
-      setTimeout(() => {
-        this.presenceMap.forEach((status, onlineUserId) => {
-          if (status === 'online' || status === 'away') {
-            client.emit('presence:update', {
-              userId: onlineUserId,
-              status,
-              timestamp: new Date().toISOString(),
-            });
-          }
-        });
-      }, 100); // Small delay to ensure client is ready
-    }
+  async handleConnection(client: Socket) {
+    const userId = userIdOf(client);
+    await this.rooms.addSocket(client, userId);
+    await this.presence.announce(userId);
   }
 
   handleDisconnect(client: Socket) {
-    this.logger.debug(`Client disconnected: ${client.id}`);
+    const userId = userIdOf(client);
+    setTimeout(() => {
+      if (this.shuttingDown || this.rooms.isConnected(userId)) return;
+      void this.presence.goOffline(userId);
+      this.typing.stopAll(userId);
+      this.voice.leaveAll(userId);
+    }, RECONNECT_GRACE_MS);
+  }
 
-    // Set user as offline (with small delay to handle reconnects)
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId = this.extractUserId(jwt);
-    if (userId) {
-      // Delay presence update to handle quick reconnects
-      setTimeout(() => {
-        // Check if user reconnected in the meantime
-        const stillDisconnected = !Array.from(this.server.sockets.sockets.values()).some(
-          (s) => this.extractUserId(s.data?.jwt) === userId,
-        );
-        if (stillDisconnected) {
-          this.setPresence(userId, 'offline');
-
-          // Clear any typing indicators for this user
-          this.typingUsers.forEach((users, channelId) => {
-            if (users.has(userId)) {
-              const timeout = users.get(userId);
-              if (timeout) clearTimeout(timeout);
-              users.delete(userId);
-              // Only emit if not reconnected
-              if (stillDisconnected) {
-                this.emitTypingUpdate(channelId, userId, false);
-              }
-            }
-          });
-
-          // Remove user from all voice channels
-          this.voiceChannelUsers.forEach((users, channelId) => {
-            if (users.has(userId)) {
-              users.delete(userId);
-              // Notify others in the voice channel
-              const room = this.roomFor(channelId);
-              this.server.to(room).emit('voice:user-left', {
-                channelId,
-                userId,
-              });
-              this.logger.log(
-                `User ${userId} removed from voice channel ${channelId} (disconnect)`,
-              );
-
-              // Clean up empty voice channels
-              if (users.size === 0) {
-                this.voiceChannelUsers.delete(channelId);
-              }
-            }
-          });
-        }
-      }, 1000); // 1 second delay
-    }
+  onModuleDestroy() {
+    this.shuttingDown = true;
   }
 
   @SubscribeMessage('join:channel')
-  async handleJoinChannel(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string },
-  ) {
-    const channelId: string | undefined = body?.channelId;
-    if (!channelId || typeof channelId !== 'string') {
-      return { ok: false, error: 'channelId required' };
-    }
-
-    const userId = this.extractUserId(client.data?.jwt);
-    if (!userId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    const access = await this.checkChannelAccess(userId, channelId);
-    if ('error' in access) return { ok: false, error: access.error };
-
-    const room = this.roomFor(channelId);
-    try {
-      await client.join(room);
-      return { ok: true };
-    } catch (err) {
-      this.logger.error('Failed to join channel room:', err);
-      return { ok: false, error: 'Failed to join channel' };
-    }
+  async handleJoinChannel(@ConnectedSocket() client: Socket, @MessageBody() body: ChannelBody) {
+    const access = await this.enterChannel(client, body?.channelId);
+    return 'error' in access ? { ok: false, error: access.error } : { ok: true };
   }
 
   @SubscribeMessage('message:send')
@@ -217,17 +135,12 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'content required' };
     }
 
-    const authorId = this.extractUserId(client.data?.jwt);
-    if (!authorId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
+    const authorId = userIdOf(client);
     const access = await this.checkChannelAccess(authorId, channelId);
     if ('error' in access) return { ok: false, error: access.error };
 
     const created = await this.messagesService.create({ channelId, content, authorId });
-    const room = this.roomFor(channelId);
-    this.server.to(room).emit('message:new', created);
+    this.rooms.toChannel(channelId, 'message:new', created);
     return { ok: true, message: created };
   }
 
@@ -246,10 +159,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'content required' };
     }
 
-    const userId = this.extractUserId(client.data?.jwt);
-    if (!userId) {
-      return { ok: false, error: 'Authentication required' };
-    }
+    const userId = userIdOf(client);
 
     try {
       const message = await this.messagesService.findById(messageId);
@@ -279,8 +189,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       }
 
       const updated = await this.messagesService.updateContent(messageId, content.trim());
-      const room = this.roomFor(message.channelId);
-      this.server.to(room).emit('message:edited', {
+      this.rooms.toChannel(message.channelId, 'message:edited', {
         id: updated.id,
         content: updated.content,
         editedAt: updated.editedAt,
@@ -303,10 +212,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { ok: false, error: 'messageId required' };
     }
 
-    const userId = this.extractUserId(client.data?.jwt);
-    if (!userId) {
-      return { ok: false, error: 'Authentication required' };
-    }
+    const userId = userIdOf(client);
 
     try {
       const message = await this.messagesService.findById(messageId);
@@ -319,8 +225,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       }
 
       await this.messagesService.softDeleteById(messageId);
-      const room = this.roomFor(message.channelId);
-      this.server.to(room).emit('message:deleted', {
+      this.rooms.toChannel(message.channelId, 'message:deleted', {
         id: messageId,
         channelId: message.channelId,
       });
@@ -332,52 +237,95 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   }
 
   @SubscribeMessage('typing:start')
-  async handleTypingStart(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string },
-  ) {
-    const channelId: string | undefined = body?.channelId;
-    if (!channelId || typeof channelId !== 'string') {
-      return { ok: false, error: 'channelId required' };
-    }
-
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId = this.extractUserId(jwt);
-    if (!userId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    this.logger.debug(`[typing:start] User ${userId} in channel ${channelId}`);
-
-    const access = await this.checkChannelAccess(userId, channelId);
+  async handleTypingStart(@ConnectedSocket() client: Socket, @MessageBody() body: ChannelBody) {
+    const userId = userIdOf(client);
+    const access = await this.checkChannelAccess(userId, body?.channelId);
     if ('error' in access) return { ok: false, error: access.error };
-
-    this.setTyping(channelId, userId, true);
+    this.typing.start(access.channel.id, userId);
     return { ok: true };
   }
 
   @SubscribeMessage('typing:stop')
-  async handleTypingStop(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string },
-  ) {
-    const channelId: string | undefined = body?.channelId;
-    if (!channelId || typeof channelId !== 'string') {
-      return { ok: false, error: 'channelId required' };
-    }
-
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId = this.extractUserId(jwt);
-    if (!userId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    this.setTyping(channelId, userId, false);
+  handleTypingStop(@ConnectedSocket() client: Socket, @MessageBody() body: ChannelBody) {
+    if (!body?.channelId) return { ok: false, error: 'channelId required' };
+    this.typing.stop(body.channelId, userIdOf(client));
     return { ok: true };
   }
 
-  private roomFor(channelId: string) {
-    return `channel:${channelId}`;
+  @SubscribeMessage('voice:join')
+  async handleVoiceJoin(@ConnectedSocket() client: Socket, @MessageBody() body: ChannelBody) {
+    const access = await this.enterChannel(client, body?.channelId);
+    if ('error' in access) return { ok: false, error: access.error };
+    const { channel } = access;
+    if (!channel.voiceEnabled && !channel.videoEnabled) {
+      return { ok: false, error: 'Voice/video not enabled for this channel' };
+    }
+    return { ok: true, users: await this.voice.join(channel.id, userIdOf(client)) };
+  }
+
+  @SubscribeMessage('voice:leave')
+  handleVoiceLeave(@ConnectedSocket() client: Socket, @MessageBody() body: ChannelBody) {
+    if (!body?.channelId) return { ok: false, error: 'channelId required' };
+    this.voice.leave(body.channelId, userIdOf(client));
+    return { ok: true };
+  }
+
+  @SubscribeMessage('voice:offer')
+  handleVoiceOffer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: SignalBody & { offer?: unknown },
+  ) {
+    return this.relaySignal(client, 'voice:offer', body, 'offer', body?.offer);
+  }
+
+  @SubscribeMessage('voice:answer')
+  handleVoiceAnswer(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: SignalBody & { answer?: unknown },
+  ) {
+    return this.relaySignal(client, 'voice:answer', body, 'answer', body?.answer);
+  }
+
+  @SubscribeMessage('voice:ice-candidate')
+  handleVoiceIceCandidate(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: SignalBody & { candidate?: unknown },
+  ) {
+    return this.relaySignal(client, 'voice:ice-candidate', body, 'candidate', body?.candidate);
+  }
+
+  private relaySignal(
+    client: Socket,
+    event: VoiceSignal,
+    body: SignalBody,
+    field: 'offer' | 'answer' | 'candidate',
+    value: unknown,
+  ) {
+    if (!body?.channelId || !body.targetUserId || !value) {
+      return { ok: false, error: `channelId, targetUserId, and ${field} required` };
+    }
+    const { channelId, targetUserId } = body;
+    if (!this.voice.signal(event, channelId, userIdOf(client), targetUserId, { [field]: value })) {
+      return { ok: false, error: 'Both users must be in this call' };
+    }
+    return { ok: true };
+  }
+
+  /**
+   * Checks access again once the socket is in the room. A kick that lands between
+   * the first check and the join would otherwise find no socket to remove.
+   */
+  private async enterChannel(
+    client: Socket,
+    channelId: string | undefined,
+  ): Promise<ChannelAccess | { error: string }> {
+    const userId = userIdOf(client);
+    const access = await this.checkChannelAccess(userId, channelId);
+    if ('error' in access) return access;
+    await this.rooms.enterChannel(client, access.channel.id);
+    const confirmed = await this.checkChannelAccess(userId, channelId);
+    if ('error' in confirmed) await this.rooms.leaveChannel(client, access.channel.id);
+    return confirmed;
   }
 
   private extractToken(socket: Socket): string | null {
@@ -393,18 +341,12 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     return null;
   }
 
-  private extractUserId(jwt: JwtUserPayload | string | undefined): string | null {
-    if (typeof jwt === 'object') {
-      return jwt?.sub || (jwt?.user && typeof jwt.user === 'object' ? jwt.user.id : null) || null;
-    }
-    return null;
-  }
-
   /** AccessService reports refusals by throwing; socket acks need them as a value. */
   private async checkChannelAccess(
     userId: string,
-    channelId: string,
+    channelId: string | undefined,
   ): Promise<ChannelAccess | { error: string }> {
+    if (!channelId || typeof channelId !== 'string') return { error: 'channelId required' };
     try {
       return await this.access.requireChannelAccess(userId, channelId);
     } catch (err) {
@@ -413,303 +355,8 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       return { error: 'Failed to verify channel access' };
     }
   }
+}
 
-  private setTyping(channelId: string, userId: string, isTyping: boolean) {
-    if (!this.typingUsers.has(channelId)) {
-      this.typingUsers.set(channelId, new Map());
-    }
-
-    const channelTyping = this.typingUsers.get(channelId)!;
-
-    if (isTyping) {
-      // Clear existing timeout if any
-      const existingTimeout = channelTyping.get(userId);
-      if (existingTimeout) {
-        clearTimeout(existingTimeout);
-      }
-
-      // Set new timeout to auto-stop typing after 3 seconds
-      const timeout = setTimeout(() => {
-        channelTyping.delete(userId);
-        this.emitTypingUpdate(channelId, userId, false);
-      }, 3000);
-
-      channelTyping.set(userId, timeout);
-      this.emitTypingUpdate(channelId, userId, true);
-    } else {
-      // Stop typing
-      const timeout = channelTyping.get(userId);
-      if (timeout) {
-        clearTimeout(timeout);
-      }
-      channelTyping.delete(userId);
-      this.emitTypingUpdate(channelId, userId, false);
-    }
-  }
-
-  private async emitTypingUpdate(channelId: string, userId: string, isTyping: boolean) {
-    try {
-      const user = await this.usersService.findById(userId);
-      const room = this.roomFor(channelId);
-      const displayName = user?.name || user?.username || user?.email?.split('@')[0] || 'Unknown';
-
-      // Log both start and stop for debugging
-      this.logger.debug(
-        `[emitTypingUpdate] ${displayName} (${userId}) ${isTyping ? 'started' : 'stopped'} typing in ${channelId}`,
-      );
-
-      this.server.to(room).emit('typing:update', {
-        channelId,
-        userId,
-        username: displayName,
-        isTyping,
-      });
-    } catch (err) {
-      this.logger.error('Error emitting typing update:', err);
-    }
-  }
-
-  private setPresence(userId: string, status: 'online' | 'offline' | 'away') {
-    const previousStatus = this.presenceMap.get(userId);
-    if (previousStatus === status) return; // No change
-
-    this.presenceMap.set(userId, status);
-
-    // Emit presence update to all connected clients
-    this.server.emit('presence:update', {
-      userId,
-      status,
-      timestamp: new Date().toISOString(),
-    });
-
-    this.logger.debug(`User ${userId} presence: ${status}`);
-  }
-
-  /**
-   * Get current presence status for a user
-   */
-  getPresence(userId: string): 'online' | 'offline' | 'away' {
-    return this.presenceMap.get(userId) || 'offline';
-  }
-
-  /**
-   * Get all users currently typing in a channel
-   */
-  getTypingUsers(channelId: string): string[] {
-    const channelTyping = this.typingUsers.get(channelId);
-    return channelTyping ? Array.from(channelTyping.keys()) : [];
-  }
-
-  // ==================== Voice/Video WebRTC Signaling ====================
-
-  @SubscribeMessage('voice:join')
-  async handleVoiceJoin(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string },
-  ) {
-    const channelId: string | undefined = body?.channelId;
-    if (!channelId || typeof channelId !== 'string') {
-      return { ok: false, error: 'channelId required' };
-    }
-
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId = this.extractUserId(jwt);
-    if (!userId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    const access = await this.checkChannelAccess(userId, channelId);
-    if ('error' in access) return { ok: false, error: access.error };
-    if (!access.channel.voiceEnabled && !access.channel.videoEnabled) {
-      return { ok: false, error: 'Voice/video not enabled for this channel' };
-    }
-
-    // Add user to voice channel
-    if (!this.voiceChannelUsers.has(channelId)) {
-      this.voiceChannelUsers.set(channelId, new Set());
-    }
-    const channelUsers = this.voiceChannelUsers.get(channelId)!;
-    channelUsers.add(userId);
-
-    // Join the Socket.IO room
-    const room = this.roomFor(channelId);
-    await client.join(room);
-
-    // Get username
-    const user = await this.usersService.findById(userId);
-    const username = user?.name || user?.username || user?.email?.split('@')[0] || 'Unknown';
-
-    // Notify others in the voice channel
-    client.to(room).emit('voice:user-joined', {
-      channelId,
-      userId,
-      username,
-    });
-
-    this.logger.log(`User ${userId} (${username}) joined voice channel ${channelId}`);
-
-    // Return list of users already in the channel
-    const existingUsers = await Promise.all(
-      Array.from(channelUsers)
-        .filter((id) => id !== userId)
-        .map(async (id) => {
-          const u = await this.usersService.findById(id);
-          return {
-            userId: id,
-            username: u?.name || u?.username || u?.email?.split('@')[0] || 'Unknown',
-          };
-        }),
-    );
-
-    return { ok: true, users: existingUsers };
-  }
-
-  @SubscribeMessage('voice:leave')
-  async handleVoiceLeave(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string },
-  ) {
-    const channelId: string | undefined = body?.channelId;
-    if (!channelId || typeof channelId !== 'string') {
-      return { ok: false, error: 'channelId required' };
-    }
-
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const userId = this.extractUserId(jwt);
-    if (!userId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    // Remove user from voice channel
-    const channelUsers = this.voiceChannelUsers.get(channelId);
-    if (channelUsers) {
-      channelUsers.delete(userId);
-      if (channelUsers.size === 0) {
-        this.voiceChannelUsers.delete(channelId);
-      }
-    }
-
-    // Notify others in the voice channel
-    const room = this.roomFor(channelId);
-    this.server.to(room).emit('voice:user-left', {
-      channelId,
-      userId,
-    });
-
-    this.logger.log(`User ${userId} left voice channel ${channelId}`);
-    return { ok: true };
-  }
-
-  @SubscribeMessage('voice:offer')
-  async handleVoiceOffer(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string; targetUserId?: string; offer?: unknown },
-  ) {
-    const { channelId, targetUserId, offer } = body;
-    if (!channelId || !targetUserId || !offer) {
-      return { ok: false, error: 'channelId, targetUserId, and offer required' };
-    }
-
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const fromUserId = this.extractUserId(jwt);
-    if (!fromUserId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    // Forward offer to target user
-    const targetSockets = Array.from(this.server.sockets.sockets.values()).filter(
-      (s) => this.extractUserId(s.data?.jwt) === targetUserId,
-    );
-
-    targetSockets.forEach((socket) => {
-      socket.emit('voice:offer', {
-        channelId,
-        fromUserId,
-        offer,
-      });
-    });
-
-    this.logger.debug(
-      `Forwarded WebRTC offer from ${fromUserId} to ${targetUserId} in channel ${channelId}`,
-    );
-    return { ok: true };
-  }
-
-  @SubscribeMessage('voice:answer')
-  async handleVoiceAnswer(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string; targetUserId?: string; answer?: unknown },
-  ) {
-    const { channelId, targetUserId, answer } = body;
-    if (!channelId || !targetUserId || !answer) {
-      return { ok: false, error: 'channelId, targetUserId, and answer required' };
-    }
-
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const fromUserId = this.extractUserId(jwt);
-    if (!fromUserId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    // Forward answer to target user
-    const targetSockets = Array.from(this.server.sockets.sockets.values()).filter(
-      (s) => this.extractUserId(s.data?.jwt) === targetUserId,
-    );
-
-    targetSockets.forEach((socket) => {
-      socket.emit('voice:answer', {
-        channelId,
-        fromUserId,
-        answer,
-      });
-    });
-
-    this.logger.debug(
-      `Forwarded WebRTC answer from ${fromUserId} to ${targetUserId} in channel ${channelId}`,
-    );
-    return { ok: true };
-  }
-
-  @SubscribeMessage('voice:ice-candidate')
-  async handleVoiceIceCandidate(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() body: { channelId?: string; targetUserId?: string; candidate?: unknown },
-  ) {
-    const { channelId, targetUserId, candidate } = body;
-    if (!channelId || !targetUserId || !candidate) {
-      return { ok: false, error: 'channelId, targetUserId, and candidate required' };
-    }
-
-    const jwt = client.data?.jwt as JwtUserPayload | string | undefined;
-    const fromUserId = this.extractUserId(jwt);
-    if (!fromUserId) {
-      return { ok: false, error: 'Authentication required' };
-    }
-
-    // Forward ICE candidate to target user
-    const targetSockets = Array.from(this.server.sockets.sockets.values()).filter(
-      (s) => this.extractUserId(s.data?.jwt) === targetUserId,
-    );
-
-    targetSockets.forEach((socket) => {
-      socket.emit('voice:ice-candidate', {
-        channelId,
-        fromUserId,
-        candidate,
-      });
-    });
-
-    this.logger.debug(
-      `Forwarded ICE candidate from ${fromUserId} to ${targetUserId} in channel ${channelId}`,
-    );
-    return { ok: true };
-  }
-
-  /**
-   * Get all users currently in a voice channel
-   */
-  getVoiceChannelUsers(channelId: string): string[] {
-    const channelUsers = this.voiceChannelUsers.get(channelId);
-    return channelUsers ? Array.from(channelUsers) : [];
-  }
+function userIdOf(client: Socket): string {
+  return client.data.userId;
 }

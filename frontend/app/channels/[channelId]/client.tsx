@@ -180,6 +180,13 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     }
   }, [channelId]);
 
+  const handleChannelRemoved = useCallback(
+    (event: { channelId: string }) => {
+      if (event.channelId === channelId) setError('You no longer have access to this channel.');
+    },
+    [channelId],
+  );
+
   const { joinChannel, sendMessage, sendTypingStart, sendTypingStop, isConnected } = useSocket(
     addMessage,
     handleMessageEdited,
@@ -187,6 +194,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     handleTypingUpdate,
     handlePresenceUpdate,
     handleReconnect,
+    handleChannelRemoved,
   );
 
   // Update ref when joinChannel changes

@@ -51,8 +51,13 @@ export class ServersService {
     });
   }
 
-  async deleteById(id: string) {
-    return this.prisma.server.delete({ where: { id } });
+  /** Returns the ids of the channels deleted with it. */
+  async deleteById(id: string): Promise<string[]> {
+    const { channels } = await this.prisma.server.delete({
+      where: { id },
+      select: { channels: { select: { id: true } } },
+    });
+    return channels.map((channel) => channel.id);
   }
 
   async getServerMembers(serverId: string) {
@@ -90,14 +95,11 @@ export class ServersService {
       throw new Error('Cannot remove server owner');
     }
 
-    return this.prisma.serverMember.delete({
-      where: {
-        userId_serverId: {
-          userId,
-          serverId,
-        },
-      },
-    });
+    // Private channel memberships go too, or rejoining the server would reopen them
+    await this.prisma.$transaction([
+      this.prisma.channelMember.deleteMany({ where: { userId, channel: { serverId } } }),
+      this.prisma.serverMember.delete({ where: { userId_serverId: { userId, serverId } } }),
+    ]);
   }
 
   async updateMemberRole(serverId: string, userId: string, role: Role) {
