@@ -36,7 +36,7 @@ test, and **the gate now catches 17 of 17**.
 
 | Bug                                               | First run  | Caught by           |
 | ------------------------------------------------- | ---------- | ------------------- |
-| Private channels are listed for the whole server  | Caught     | End-to-end          |
+| Private channels are listed for the whole server  | Caught     | Backend, end-to-end |
 | A kicked member keeps receiving messages          | Caught     | Backend, end-to-end |
 | An admin can kick another admin                   | Caught     | Backend             |
 | An invite works one time more than its limit      | Caught     | Backend             |
