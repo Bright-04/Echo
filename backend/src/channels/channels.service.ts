@@ -9,7 +9,8 @@ import { randomBytes } from 'crypto';
 export class ChannelsService {
   constructor(private prisma: PrismaService) {}
 
-  async create(data: CreateChannelDto) {
+  /** A private channel starts with its creator in it, or nobody could open it. */
+  async create(data: CreateChannelDto, creatorId: string) {
     // Validate that serverId exists before creating channel
     const server = await this.prisma.server.findUnique({
       where: { id: data.serverId },
@@ -21,7 +22,12 @@ export class ChannelsService {
 
     // Create channel with robust error handling to surface clear causes
     try {
-      return await this.prisma.channel.create({ data });
+      return await this.prisma.channel.create({
+        data: {
+          ...data,
+          members: data.isPublic === false ? { create: { userId: creatorId } } : undefined,
+        },
+      });
     } catch (err: unknown) {
       // Prisma error mapping for clearer 4xx responses
       if (err && typeof err === 'object' && 'code' in err) {
@@ -98,10 +104,21 @@ export class ChannelsService {
     return this.prisma.channel.delete({ where: { id } });
   }
 
-  async update(id: string, data: UpdateChannelDto) {
+  /** Pass `addMemberId` to keep that user in a channel that is becoming private. */
+  async update(id: string, data: UpdateChannelDto, addMemberId?: string) {
     return this.prisma.channel.update({
       where: { id },
-      data,
+      data: {
+        ...data,
+        members: addMemberId
+          ? {
+              connectOrCreate: {
+                where: { userId_channelId: { userId: addMemberId, channelId: id } },
+                create: { userId: addMemberId },
+              },
+            }
+          : undefined,
+      },
     });
   }
 
