@@ -105,8 +105,7 @@ describe('ChannelsController & MessagesController (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
-        expect(Array.isArray(res.body)).toBe(true);
-        const found = res.body.find(
+        const found = res.body.items.find(
           (m: Record<string, unknown>) => (m as { id?: string }).id === msgId,
         );
         expect(found).toBeDefined();
@@ -122,7 +121,7 @@ describe('ChannelsController & MessagesController (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200)
       .then((res: Response) => {
-        const found = res.body.find(
+        const found = res.body.items.find(
           (m: Record<string, unknown>) => (m as { id?: string }).id === msgId,
         );
         expect(found).toBeUndefined();

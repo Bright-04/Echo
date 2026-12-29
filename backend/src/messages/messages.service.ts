@@ -1,5 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+
+const DEFAULT_PAGE_SIZE = 50;
 
 @Injectable()
 export class MessagesService {
@@ -26,13 +29,23 @@ export class MessagesService {
     return this.prisma.message.findUnique({ where: { id } });
   }
 
-  async findByChannel(channelId: string) {
-    return this.prisma.message.findMany({
+  /**
+   * The newest messages, or the ones just older than `before`. Items run oldest
+   * to newest. `nextCursor` is the `before` for the next page back, or null at
+   * the start of the channel.
+   */
+  async findPage(
+    channelId: string,
+    { before, limit = DEFAULT_PAGE_SIZE }: { before?: string; limit?: number },
+  ) {
+    const newestFirst = await this.prisma.message.findMany({
       where: {
         channelId,
         isDeleted: false, // Exclude soft-deleted messages from REST API
+        ...(before && (await this.olderThan(channelId, before))),
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1, // One extra tells us whether an older page exists
       include: {
         author: {
           select: {
@@ -55,6 +68,22 @@ export class MessagesService {
         },
       },
     });
+
+    const hasOlder = newestFirst.length > limit;
+    const items = newestFirst.slice(0, limit).reverse();
+    return { items, nextCursor: hasOlder ? items[0].id : null };
+  }
+
+  /** Compares by id as well, so messages sharing a timestamp are not skipped. */
+  private async olderThan(channelId: string, messageId: string): Promise<Prisma.MessageWhereInput> {
+    const cursor = await this.findById(messageId);
+    if (!cursor || cursor.channelId !== channelId) {
+      throw new BadRequestException('Unknown message cursor');
+    }
+    return {
+      createdAt: { lte: cursor.createdAt },
+      OR: [{ createdAt: { lt: cursor.createdAt } }, { id: { lt: cursor.id } }],
+    };
   }
 
   async deleteById(id: string) {

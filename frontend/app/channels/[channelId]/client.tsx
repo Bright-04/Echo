@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react';
 import {
   AlertCircle,
   Hash,
@@ -18,36 +18,18 @@ import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useSocket } from '../../hooks/useSocket';
 import { usePresence } from '../../hooks/usePresence';
+import { useChannelMessages } from '../../hooks/useChannelMessages';
 import { ErrorAlert } from '@/components/ui/error-alert';
 import { MessageSkeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { authFetch } from '@/lib/apiClient';
 import { AttachmentInput, type AttachmentPreview } from '@/components/AttachmentInput';
 import { MessageItem } from '@/components/MessageItem';
-import { type Attachment } from '@/components/AttachmentDisplay';
 import { TypingIndicator } from '@/components/TypingIndicator';
 import { ChannelInviteDialog } from '@/components/ChannelInviteDialog';
 import { InviteMembersDialog } from '@/components/InviteMembersDialog';
 import { MemberList } from '@/components/MemberList';
 import { toast } from 'sonner';
-
-type Message = {
-  id: string;
-  channelId: string;
-  authorId?: string;
-  author?: {
-    id: string;
-    name?: string | null;
-    username?: string | null;
-    email?: string | null;
-    avatarUrl?: string | null;
-  };
-  content: string;
-  isDeleted?: boolean;
-  editedAt?: string | null;
-  createdAt: string;
-  attachments?: Attachment[];
-};
 
 type Channel = {
   id: string;
@@ -76,7 +58,15 @@ type Member = {
 export default function ClientChannel({ channelId }: { channelId: string }) {
   const { data: session } = useSession();
   const [channel, setChannel] = useState<Channel | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const {
+    messages,
+    setMessages,
+    hasOlder,
+    loadingOlder,
+    loadLatest: loadLatestMessages,
+    loadOlder,
+    addMessage,
+  } = useChannelMessages(channelId);
   const [serverMembers, setServerMembers] = useState<Member[]>([]);
   const [showMemberList, setShowMemberList] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -90,6 +80,9 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [showMembersDialog, setShowMembersDialog] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  // Distance from the bottom to restore once older messages are inserted above.
+  const restoreFromBottomRef = useRef<number | null>(null);
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const router = useRouter();
   const { updatePresence } = usePresence();
@@ -115,18 +108,21 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
         ),
       );
     },
-    [],
+    [setMessages],
   );
 
-  const handleMessageDeleted = useCallback((event: { id: string }) => {
-    setMessages((prev) =>
-      prev.map((msg) =>
-        msg.id === event.id
-          ? { ...msg, isDeleted: true, content: 'This message was deleted' }
-          : msg,
-      ),
-    );
-  }, []);
+  const handleMessageDeleted = useCallback(
+    (event: { id: string }) => {
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === event.id
+            ? { ...msg, isDeleted: true, content: 'This message was deleted' }
+            : msg,
+        ),
+      );
+    },
+    [setMessages],
+  );
 
   const handleTypingUpdate = useCallback(
     (event: { channelId: string; userId: string; username: string; isTyping: boolean }) => {
@@ -185,9 +181,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   }, [channelId]);
 
   const { joinChannel, sendMessage, sendTypingStart, sendTypingStop, isConnected } = useSocket(
-    (msg) => {
-      setMessages((prev) => [...prev, msg]);
-    },
+    addMessage,
     handleMessageEdited,
     handleMessageDeleted,
     handleTypingUpdate,
@@ -207,10 +201,13 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       const backend = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
 
       // Load channel info and messages in parallel
-      const [channelRes, messagesRes] = await Promise.all([
+      // Settled, not all: a private channel refuses both, and its own error is the useful one
+      const [channelResult, messagesResult] = await Promise.allSettled([
         authFetch(`${backend}/channels/${channelId}`),
-        authFetch(`${backend}/channels/${channelId}/messages`),
+        loadLatestMessages(),
       ]);
+      if (channelResult.status === 'rejected') throw channelResult.reason;
+      const channelRes = channelResult.value;
 
       if (!channelRes.ok) {
         if (channelRes.status === 403) {
@@ -224,26 +221,17 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
         throw new Error(errorData.message || 'Channel not found');
       }
 
-      if (!messagesRes.ok) {
-        // Try to parse error, but handle empty responses gracefully
-        const text = await messagesRes.text();
-        const errorData = text ? JSON.parse(text) : { message: 'Failed to fetch messages' };
-        throw new Error(errorData.message || 'Failed to fetch messages');
-      }
+      if (messagesResult.status === 'rejected') throw messagesResult.reason;
 
       // Parse successful responses, handling empty responses gracefully
       const channelText = await channelRes.text();
       const channelData = channelText ? JSON.parse(channelText) : null;
-
-      const messagesText = await messagesRes.text();
-      const messagesData = messagesText ? JSON.parse(messagesText) : [];
 
       if (!channelData) {
         throw new Error('Channel data is empty');
       }
 
       setChannel(channelData);
-      setMessages(messagesData);
 
       // Load server members
       if (channelData.serverId) {
@@ -261,7 +249,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [channelId]);
+  }, [channelId, loadLatestMessages]);
 
   useEffect(() => {
     loadChannelData();
@@ -284,10 +272,32 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     };
   }, [joinChannel, channelId, sendTypingStop]);
 
+  // Follow new messages, but stay put when an edit or an older page changes the list.
+  const newestMessageId = messages.at(-1)?.id;
   useEffect(() => {
+    if (!newestMessageId) return;
     // Use setTimeout to ensure DOM has updated
-    setTimeout(() => scrollToBottom(), 50);
+    const timer = setTimeout(() => scrollToBottom(), 50);
+    return () => clearTimeout(timer);
+  }, [newestMessageId]);
+
+  useLayoutEffect(() => {
+    const area = scrollAreaRef.current;
+    if (!area || restoreFromBottomRef.current === null) return;
+    area.scrollTop = area.scrollHeight - restoreFromBottomRef.current;
+    restoreFromBottomRef.current = null;
   }, [messages]);
+
+  const handleLoadOlder = async () => {
+    const area = scrollAreaRef.current;
+    try {
+      await loadOlder(() => {
+        if (area) restoreFromBottomRef.current = area.scrollHeight - area.scrollTop;
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to load older messages');
+    }
+  };
 
   const handleSend = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -344,15 +354,8 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
         toast.success(`Uploaded ${attachments.length} attachment(s)`);
 
-        // Fetch the updated message with attachments
-        const updatedMsgResponse = await authFetch(
-          `${backend}/channels/${channelId}/messages?t=${Date.now()}`,
-        );
-        if (updatedMsgResponse.ok) {
-          const updatedMessages = await updatedMsgResponse.json();
-          console.log('Updated messages with attachments:', updatedMessages);
-          setMessages(updatedMessages);
-        }
+        // The socket does not announce messages sent over REST, so fetch them
+        await loadLatestMessages();
       } else if (content.trim()) {
         // No attachments, send via WebSocket
         sendMessage(channelId, content.trim());
@@ -520,7 +523,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-0">
         {/* Messages */}
         <div className="flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto p-4">
+          <div ref={scrollAreaRef} className="flex-1 overflow-y-auto p-4">
             {loading && (
               <div className="space-y-3">
                 {[1, 2, 3, 4, 5].map((i) => (
@@ -541,6 +544,15 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
               <div className="text-center py-12 text-muted-foreground">
                 <Hash className="h-12 w-12 mx-auto mb-2 opacity-50" />
                 <p>No messages yet. Start the conversation!</p>
+              </div>
+            )}
+
+            {!loading && !error && hasOlder && (
+              <div className="mb-3 text-center">
+                <Button size="sm" variant="ghost" onClick={handleLoadOlder} disabled={loadingOlder}>
+                  {loadingOlder && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Load older messages
+                </Button>
               </div>
             )}
 
