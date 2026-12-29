@@ -27,8 +27,8 @@ Demo accounts are seeded on first start (`SEED_DEMO=true` is the default in `doc
 | `alice`  | `demo-password` |
 | `bob`    | `demo-password` |
 
-This stack runs on development defaults (including the secrets and passwords above) and ships
-debug endpoints; do not expose it beyond localhost.
+This stack runs on development defaults (including the secrets and passwords above); do not expose
+it beyond localhost.
 
 Copy `.env.example` to `.env` to override the Postgres port or the shared secrets; the api and web
 container ports (4000 and 3000) are fixed in `docker-compose.yml`.

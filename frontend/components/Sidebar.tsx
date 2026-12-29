@@ -71,7 +71,6 @@ export default function Sidebar() {
       );
       setChannelsByServer(map);
     } catch (e) {
-      // eslint-disable-next-line no-console
       console.error('Sidebar load error', e);
       if (e instanceof Error && e.message.includes('401')) {
         toast.error('Authentication failed', {

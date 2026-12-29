@@ -39,7 +39,6 @@ export async function getServers(): Promise<Server[]> {
           : `Failed to fetch servers (${response.status} ${response.statusText})`,
       statusCode: response.status,
     }));
-    // eslint-disable-next-line no-console
     console.error('getServers failed:', { status: response.status, message: error.message });
     throw new Error(error.message);
   }

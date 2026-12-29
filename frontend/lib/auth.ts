@@ -36,17 +36,12 @@ export function getAuthOptions(): NextAuthOptions {
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials?: Record<string, string>) {
-        console.log('[NextAuth] Credentials authorize called with:', credentials?.username);
-
         if (!credentials || !credentials.username || !credentials.password) {
-          console.log('[NextAuth] No credentials provided');
           return null;
         }
 
         const backend =
           process.env.BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
-
-        console.log('[NextAuth] Using backend URL:', backend);
 
         try {
           // Call backend auth endpoint to validate credentials
@@ -59,15 +54,8 @@ export function getAuthOptions(): NextAuthOptions {
             }),
           });
 
-          console.log('[NextAuth] Auth response:', authRes.status);
-
           if (authRes.ok) {
             const user = await authRes.json();
-            console.log('[NextAuth] Authentication successful:', {
-              id: user.id,
-              email: user.email,
-              username: user.username,
-            });
             return {
               id: user.id,
               email: user.email,
@@ -77,10 +65,8 @@ export function getAuthOptions(): NextAuthOptions {
             };
           }
 
-          console.log('[NextAuth] Authentication failed');
           return null;
         } catch (err) {
-          // eslint-disable-next-line no-console
           console.error('[NextAuth] Credentials authorize error:', err);
           return null;
         }
@@ -110,22 +96,10 @@ export function getAuthOptions(): NextAuthOptions {
     },
     callbacks: {
       async jwt({ token, user, account }): Promise<JWT> {
-        console.log(
-          '[NextAuth JWT] Callback called. User present:',
-          !!user,
-          'Account:',
-          account?.provider,
-        );
-
         // Attach basic user info to the token on first sign in
         if (user) {
-          console.log('[NextAuth JWT] Storing user data. ID:', user.id, 'Email:', user.email);
-
           // For OAuth providers, ensure user exists in backend database
           if (account && (account.provider === 'google' || account.provider === 'github')) {
-            console.log(
-              '[NextAuth JWT] OAuth sign-in detected, ensuring user exists in backend...',
-            );
             const backend =
               process.env.BACKEND_URL ||
               process.env.NEXT_PUBLIC_BACKEND_URL ||
@@ -145,7 +119,6 @@ export function getAuthOptions(): NextAuthOptions {
 
               if (createRes.ok) {
                 const backendUser = await createRes.json();
-                console.log('[NextAuth JWT] Backend user created/found:', backendUser.id);
                 // Use backend user ID for consistency
                 user.id = backendUser.id;
               } else {
@@ -178,16 +151,12 @@ export function getAuthOptions(): NextAuthOptions {
           t.username = (user as { username?: string }).username;
           t.isAdmin = (user as { isAdmin?: boolean }).isAdmin;
 
-          console.log('[NextAuth JWT] Token created with sub:', token.sub);
           return t;
         }
 
-        console.log('[NextAuth JWT] No user, returning existing token. Sub:', token.sub);
         return token;
       },
       async session({ session, token }): Promise<Session> {
-        console.log('[NextAuth Session] Callback called. Token sub:', token.sub);
-
         // Merge token.user into session.user for easy access on the client
         const t = token as JWT & {
           user?: { name?: string; email?: string; image?: string; username?: string };
@@ -204,7 +173,6 @@ export function getAuthOptions(): NextAuthOptions {
           session.user = { ...(session.user ?? {}), ...t.user } as Session['user'];
           (session.user as { username?: string; isAdmin?: boolean }).username = t.username;
           (session.user as { username?: string; isAdmin?: boolean }).isAdmin = t.isAdmin;
-          console.log('[NextAuth Session] Session user set:', session.user?.email);
         }
         return session;
       },

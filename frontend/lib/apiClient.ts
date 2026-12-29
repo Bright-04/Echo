@@ -21,16 +21,10 @@ async function refreshToken(): Promise<string | null> {
   try {
     const token = await fetchJwt();
     if (!token) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        'authFetch: No JWT token available from /api/auth/token - user may not be authenticated or session expired',
-      );
       cachedToken = null;
       cachedExp = 0;
       return null;
     }
-    // eslint-disable-next-line no-console
-    console.log('authFetch: JWT token refreshed successfully');
 
     // try to decode exp from JWT without external deps
     try {
@@ -46,7 +40,6 @@ async function refreshToken(): Promise<string | null> {
     cachedToken = token;
     return cachedToken;
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.error('authFetch: Failed to fetch JWT token:', error);
     cachedToken = null;
     cachedExp = 0;
@@ -71,40 +64,9 @@ export async function authFetch(
   try {
     const token = await getToken();
     const headers = new Headers(init.headers ?? undefined);
-    if (token) {
-      headers.set('Authorization', `Bearer ${token}`);
-      if (process.env.NODE_ENV === 'development') {
-        // eslint-disable-next-line no-console
-        console.log(
-          `authFetch: Making request to ${input} with token (${token.substring(0, 20)}...)`,
-        );
-      }
-    } else {
-      // eslint-disable-next-line no-console
-      console.warn(`authFetch: No token available, request to ${input} will be unauthenticated`);
-      // eslint-disable-next-line no-console
-      console.warn(
-        'authFetch: You need to sign in. Visit /api/auth/token to check session status.',
-      );
-    }
+    if (token) headers.set('Authorization', `Bearer ${token}`);
 
     const res = await fetch(input, { ...init, headers });
-
-    // Log response for debugging
-    if (!res.ok) {
-      // eslint-disable-next-line no-console
-      console.error(`authFetch: Request failed with ${res.status} ${res.statusText} for ${input}`, {
-        hasToken: !!token,
-        tokenPreview: token ? `${token.substring(0, 30)}...` : 'none',
-      });
-
-      if (res.status === 401 && !token) {
-        // eslint-disable-next-line no-console
-        console.error(
-          'authFetch: 401 Unauthorized - No JWT token available. Please sign in at the sidebar or homepage.',
-        );
-      }
-    }
 
     // Handle 401 Unauthorized - token expired or invalid
     if (res.status === 401 && retryCount < maxRetries) {

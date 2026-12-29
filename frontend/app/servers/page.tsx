@@ -42,7 +42,6 @@ export default function ServersPage() {
       setServers(data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load servers';
-      // eslint-disable-next-line no-console
       console.error('Failed to load servers:', err);
       setError(errorMessage);
 

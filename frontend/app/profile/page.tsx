@@ -51,7 +51,6 @@ export default function ProfilePage() {
     }
   }, [session?.user?.email]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (status === 'unauthenticated') {
       router.push('/api/auth/signin');
