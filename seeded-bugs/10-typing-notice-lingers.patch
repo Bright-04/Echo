@@ -1,4 +1,4 @@
-Someone who disconnects while typing is not cleared.
+The typing notice of someone who disconnects stays two seconds too long.
 
 diff --git a/backend/src/realtime/realtime.gateway.ts b/backend/src/realtime/realtime.gateway.ts
 index 7eb4182..a9abd35 100644
