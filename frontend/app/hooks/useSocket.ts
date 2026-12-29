@@ -104,21 +104,7 @@ export function useSocket(
         const token = await fetchJwt();
         if (!token || !mounted) return;
 
-        const parts = token.split('.');
-        if (parts.length === 3) {
-          try {
-            const payload = JSON.parse(atob(parts[1]));
-            // eslint-disable-next-line no-console
-            console.log('[useSocket] JWT payload:', payload);
-          } catch (e) {
-            // eslint-disable-next-line no-console
-            console.warn('[useSocket] Failed to decode JWT payload', e);
-          }
-        }
-
         const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000';
-        console.log('[useSocket] Connecting to backend:', backendUrl);
-        console.log('[useSocket] Token available:', !!token);
 
         const socket = io(backendUrl, {
           auth: { token },
@@ -129,9 +115,6 @@ export function useSocket(
         });
 
         socket.on('connect', () => {
-          // eslint-disable-next-line no-console
-          console.log('[useSocket] Socket connected successfully');
-          console.log('[useSocket] Socket ID:', socket.id);
           if (mounted) {
             setIsConnected(true);
             // Notify component of reconnection
@@ -141,17 +124,12 @@ export function useSocket(
           }
         });
 
-        socket.on('disconnect', (reason) => {
-          // eslint-disable-next-line no-console
-          console.log('[useSocket] Socket disconnected:', reason);
+        socket.on('disconnect', () => {
           if (mounted) setIsConnected(false);
         });
 
         socket.on('connect_error', (error) => {
-          // eslint-disable-next-line no-console
           console.error('[useSocket] Socket connection error:', error);
-          console.error('[useSocket] Error message:', (error as Error).message);
-          console.error('[useSocket] Backend URL:', backendUrl);
         });
 
         socket.on('message:new', (msg: Message) => {
@@ -173,10 +151,6 @@ export function useSocket(
         });
 
         socket.on('typing:update', (event: TypingUpdateEvent) => {
-          console.log('[useSocket] Received typing:update:', {
-            ...event,
-            timestamp: new Date().toISOString(),
-          });
           if (mounted && onTypingUpdateRef.current) {
             onTypingUpdateRef.current(event);
           }
@@ -196,7 +170,6 @@ export function useSocket(
 
         socketRef.current = socket;
       } catch (err) {
-        // eslint-disable-next-line no-console
         console.error('Socket connection error:', err);
       }
     }

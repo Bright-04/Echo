@@ -87,12 +87,6 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const router = useRouter();
   const { updatePresence } = usePresence();
 
-  // Debug: Log session structure
-  useEffect(() => {
-    console.log('Session data:', session);
-    console.log('Session user:', session?.user);
-  }, [session]);
-
   const currentUserId = session?.user?.id;
   const isAdmin = false; // TODO: Get from server member role
 
@@ -126,16 +120,6 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
 
   const handleTypingUpdate = useCallback(
     (event: { channelId: string; userId: string; username: string; isTyping: boolean }) => {
-      // Only log when typing STARTS to reduce spam
-      if (event.isTyping) {
-        console.log(
-          '[ClientChannel] User started typing:',
-          event.username,
-          'in channel',
-          event.channelId,
-        );
-      }
-
       // Only show typing for this channel and exclude current user
       if (event.channelId !== channelId || event.userId === currentUserId) {
         return;
@@ -167,14 +151,12 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
   const joinChannelRef = useRef<((channelId: string) => void) | null>(null);
 
   const handleReconnect = useCallback(() => {
-    console.log('[ClientChannel] Socket reconnected, clearing state and rejoining channel');
     // Clear typing users on reconnect (they may have left)
     setTypingUsers([]);
     // Re-join current channel to ensure we receive messages
     if (channelId && joinChannelRef.current) {
       // Use setTimeout to ensure socket is fully ready
       setTimeout(() => {
-        console.log('[ClientChannel] Rejoining channel:', channelId);
         if (joinChannelRef.current) joinChannelRef.current(channelId);
       }, 100);
     }
@@ -252,7 +234,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'An unexpected error occurred');
-      // eslint-disable-next-line no-console
+
       console.error('Failed to load channel data', e);
     } finally {
       setLoading(false);
@@ -374,7 +356,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
     } catch (err) {
       setSendError(err instanceof Error ? err.message : 'Failed to send message');
       toast.error(err instanceof Error ? err.message : 'Failed to send message');
-      // eslint-disable-next-line no-console
+
       console.error('Failed to send message', err);
     } finally {
       setUploading(false);

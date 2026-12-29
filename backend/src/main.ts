@@ -4,18 +4,15 @@ import { json } from 'express';
 import { AppModule } from './app.module';
 import { ConfigType } from '@nestjs/config';
 import { configuration } from './config/configuration';
-import { ValidationPipe } from '@nestjs/common';
-import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
+import { Logger } from '@nestjs/common';
+import { configureApp } from './configure-app';
 import { join } from 'path';
 import { existsSync, mkdirSync } from 'fs';
 import * as express from 'express';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  // Enable global validation for incoming DTOs
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
-  // Enable logging interceptor for debugging
-  app.useGlobalInterceptors(new LoggingInterceptor());
+  configureApp(app);
   app.use(json());
 
   // Serve static files from uploads directory
@@ -35,8 +32,7 @@ async function bootstrap() {
   const port = appConfig?.port || 4000;
   // Listen on 0.0.0.0 to accept connections from outside Docker container
   await app.listen(port, '0.0.0.0');
-  // eslint-disable-next-line no-console
-  console.log(`Backend listening on http://0.0.0.0:${port}`);
+  new Logger('Bootstrap').log(`Backend listening on http://0.0.0.0:${port}`);
 }
 
 bootstrap();

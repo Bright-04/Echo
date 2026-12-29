@@ -25,8 +25,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       throw new Error('NEXTAUTH_SECRET is not set. Configure NEXTAUTH_SECRET in your environment.');
     }
 
-    console.log('JwtStrategy: Initializing with secret:', secret.substring(0, 10) + '...');
-
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -38,23 +36,14 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
 
   validate(payload: JwtPayload | string) {
     if (!payload) {
-      console.error('JwtStrategy: Token payload is empty or invalid');
       throw new UnauthorizedException('Invalid token');
     }
 
     // Validate payload structure
     if (typeof payload === 'object') {
       if (!payload.sub) {
-        console.error('JwtStrategy: Token missing required "sub" field');
         throw new UnauthorizedException('Invalid token: missing user identifier');
       }
-
-      console.log('JwtStrategy: Token validated successfully', {
-        sub: payload.sub,
-        email: payload.email || 'not provided',
-        iat: payload.iat,
-        exp: payload.exp,
-      });
     }
 
     return payload;

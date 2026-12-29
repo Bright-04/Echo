@@ -76,7 +76,6 @@ export default function SignUpPage() {
 
   // Username availability check
   const checkUsernameAvailability = useCallback(
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- debounce creates wrapped function
     debounce(async (username: unknown) => {
       if (typeof username !== 'string' || !username || username.length < 3) {
         setUsernameAvailable(null);

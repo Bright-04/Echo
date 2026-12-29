@@ -58,7 +58,6 @@ export function useVoiceChannel(
 
       // Handle incoming stream
       pc.ontrack = (event) => {
-        console.log('Received remote track from', userId);
         const peerConn = peerConnectionsRef.current.get(userId);
         if (peerConn) {
           peerConn.stream = event.streams[0];
@@ -74,16 +73,11 @@ export function useVoiceChannel(
 
   const joinVoiceChannel = useCallback(async () => {
     if (!channelId || !socket) {
-      console.log('[Voice] Cannot join: missing channelId or socket', {
-        channelId,
-        socket: !!socket,
-      });
       setError('Not connected to server. Please refresh the page.');
       return;
     }
 
     if (!socket.connected) {
-      console.log('[Voice] Socket is not connected');
       setError(
         'Socket.IO connection failed. Check if backend is running on ' +
           (process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:4000'),
@@ -91,13 +85,8 @@ export function useVoiceChannel(
       return;
     }
 
-    console.log('[Voice] Joining voice channel:', channelId);
-    console.log('[Voice] Socket connected:', socket.connected);
-    console.log('[Voice] Socket ID:', socket.id);
-
     try {
       // First join the Socket.IO room with timeout
-      console.log('[Voice] Step 1: Joining Socket.IO room...');
       await Promise.race([
         new Promise<void>((resolve, reject) => {
           socket.emit(
@@ -105,7 +94,6 @@ export function useVoiceChannel(
             { channelId },
             (response: { ok: boolean; error?: string }) => {
               if (response.ok) {
-                console.log('[Voice] ✓ Joined Socket.IO room:', channelId);
                 resolve();
               } else {
                 console.error('[Voice] ✗ Failed to join room:', response.error);
@@ -120,18 +108,14 @@ export function useVoiceChannel(
       ]);
 
       // Get user media
-      console.log('[Voice] Step 2: Requesting user media...');
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: isVideoEnabled,
       });
       localStreamRef.current = stream;
       setLocalStream(stream);
-      console.log('[Voice] ✓ Got media stream:', stream.id);
 
       // Join voice channel via socket
-      console.log('[Voice] Step 3: Emitting voice:join...');
-      console.log('Emitting voice:join...');
       socket.emit(
         'voice:join',
         { channelId },
@@ -140,16 +124,12 @@ export function useVoiceChannel(
           users?: Array<{ userId: string; username: string }>;
           error?: string;
         }) => {
-          console.log('[Voice] ✓ voice:join response:', response);
           if (response.ok) {
-            console.log('[Voice] ✓ Successfully joined voice channel');
-            console.log('[Voice] Existing users:', response.users?.length || 0);
             setIsConnected(true);
             if (response.users) {
               setParticipants(response.users);
               // Create peer connections for existing users
               response.users.forEach((user) => {
-                console.log('[Voice] Creating peer connection for:', user.username);
                 const pc = createPeerConnection(user.userId);
                 peerConnectionsRef.current.set(user.userId, {
                   userId: user.userId,
@@ -160,7 +140,6 @@ export function useVoiceChannel(
                 pc.createOffer()
                   .then((offer) => pc.setLocalDescription(offer))
                   .then(() => {
-                    console.log('[Voice] Sending offer to:', user.username);
                     socket.emit('voice:offer', {
                       channelId,
                       targetUserId: user.userId,
@@ -258,11 +237,9 @@ export function useVoiceChannel(
 
     const handleUserJoined = (data: { channelId: string; userId: string; username: string }) => {
       if (data.channelId !== channelId) return;
-      console.log('[Voice] User joined voice channel:', data.username);
       setParticipants((prev) => {
         // Check if user already exists to avoid duplicates
         if (prev.some((p) => p.userId === data.userId)) {
-          console.log('[Voice] User already in participants, skipping:', data.username);
           return prev;
         }
         return [...prev, { userId: data.userId, username: data.username }];
@@ -271,7 +248,6 @@ export function useVoiceChannel(
 
     const handleUserLeft = (data: { channelId: string; userId: string }) => {
       if (data.channelId !== channelId) return;
-      console.log('[Voice] User left voice channel:', data.userId);
       setParticipants((prev) => prev.filter((p) => p.userId !== data.userId));
       // Close and remove peer connection
       const peerConn = peerConnectionsRef.current.get(data.userId);
@@ -288,7 +264,6 @@ export function useVoiceChannel(
       offer: RTCSessionDescriptionInit;
     }) => {
       if (data.channelId !== channelId) return;
-      console.log('Received offer from:', data.fromUserId);
 
       const pc = createPeerConnection(data.fromUserId);
       peerConnectionsRef.current.set(data.fromUserId, {
@@ -314,7 +289,6 @@ export function useVoiceChannel(
       answer: RTCSessionDescriptionInit;
     }) => {
       if (data.channelId !== channelId) return;
-      console.log('Received answer from:', data.fromUserId);
 
       const peerConn = peerConnectionsRef.current.get(data.fromUserId);
       if (peerConn) {
@@ -356,8 +330,6 @@ export function useVoiceChannel(
       enabled && channelId && socket?.connected && !isConnected && !hasAutoJoinedRef.current;
 
     if (shouldAutoJoin) {
-      console.log('[Voice] Auto-joining voice channel on mount...');
-      console.log('[Voice] Video enabled:', isVideoEnabled);
       hasAutoJoinedRef.current = true;
       // Use setTimeout to avoid calling setState synchronously in effect
       const timer = setTimeout(() => {

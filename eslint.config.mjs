@@ -28,13 +28,18 @@ export default [
       globals: { ...globals.node, ...globals.browser, ...globals.es2023 },
     },
     rules: {
-      // Becomes 'error' in slice 2 once the Nest logger replaces console calls.
-      'no-console': 'warn',
+      // Debug output once leaked tokens and emails. Report real failures with warn or error.
+      'no-console': ['error', { allow: ['warn', 'error'] }],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' },
       ],
     },
+  },
+
+  {
+    files: ['backend/prisma/seed.js'],
+    rules: { 'no-console': 'off' },
   },
 
   {

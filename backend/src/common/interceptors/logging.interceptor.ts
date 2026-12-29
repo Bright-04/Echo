@@ -1,31 +1,32 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler, Logger } from '@nestjs/common';
+import {
+  CallHandler,
+  ExecutionContext,
+  HttpException,
+  Injectable,
+  Logger,
+  NestInterceptor,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
-/**
- * Interceptor to log incoming HTTP requests and JWT tokens
- * Helps debug authentication issues
- */
+/** Logs one line per request: method, route, status and duration. */
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger(LoggingInterceptor.name);
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const request = context.switchToHttp().getRequest();
-    const { method, url, headers } = request;
-
-    const authHeader = headers.authorization || headers.Authorization || 'NONE';
-    const tokenPreview = authHeader.startsWith('Bearer ')
-      ? authHeader.substring(0, 50) + '...'
-      : authHeader;
-
-    this.logger.log(`${method} ${url} | Auth: ${tokenPreview}`);
+    const http = context.switchToHttp();
+    const { method, route } = http.getRequest<Request>();
+    const started = Date.now();
+    // The route pattern, not the URL: real paths contain emails and invite codes
+    const log = (status: number) =>
+      this.logger.log(`${method} ${route?.path} ${status} ${Date.now() - started}ms`);
 
     return next.handle().pipe(
       tap({
-        error: (err) => {
-          this.logger.error(`${method} ${url} | Error: ${err.message}`);
-        },
+        complete: () => log(http.getResponse<Response>().statusCode),
+        error: (err) => log(err instanceof HttpException ? err.getStatus() : 500),
       }),
     );
   }

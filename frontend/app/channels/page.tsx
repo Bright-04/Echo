@@ -52,7 +52,6 @@ export default function ChannelsPage() {
       setChannels(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'An unexpected error occurred');
-      // eslint-disable-next-line no-console
       console.error('Failed to load channels', e);
     } finally {
       setLoading(false);

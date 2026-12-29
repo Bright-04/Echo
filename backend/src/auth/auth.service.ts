@@ -55,7 +55,6 @@ export class AuthService {
     }
 
     // Return user without password
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password: _, ...result } = user;
     return result;
   }
@@ -89,7 +88,6 @@ export class AuthService {
     });
 
     // Return user without password
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password: _, ...result } = user;
     return result;
   }
