@@ -1,0 +1,20 @@
+Request logs contain emails and invite codes from the URL.
+
+diff --git a/backend/src/common/interceptors/logging.interceptor.ts b/backend/src/common/interceptors/logging.interceptor.ts
+index 92e8f37..3e33254 100644
+--- a/backend/src/common/interceptors/logging.interceptor.ts
++++ b/backend/src/common/interceptors/logging.interceptor.ts
+@@ -17,11 +17,10 @@ export class LoggingInterceptor implements NestInterceptor {
+ 
+   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+     const http = context.switchToHttp();
+-    const { method, route } = http.getRequest<Request>();
++    const { method, originalUrl } = http.getRequest<Request>();
+     const started = Date.now();
+-    // The route pattern, not the URL: real paths contain emails and invite codes
+     const log = (status: number) =>
+-      this.logger.log(`${method} ${route?.path} ${status} ${Date.now() - started}ms`);
++      this.logger.log(`${method} ${originalUrl} ${status} ${Date.now() - started}ms`);
+ 
+     return next.handle().pipe(
+       tap({

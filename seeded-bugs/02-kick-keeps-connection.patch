@@ -1,0 +1,14 @@
+A kicked member keeps receiving messages in the channel they have open.
+
+diff --git a/backend/src/servers/servers.controller.ts b/backend/src/servers/servers.controller.ts
+index 209b87c..1cea64e 100644
+--- a/backend/src/servers/servers.controller.ts
++++ b/backend/src/servers/servers.controller.ts
+@@ -143,7 +143,6 @@ export class ServersController {
+         error instanceof Error ? error.message : 'Failed to remove member',
+       );
+     }
+-    await this.eviction.recheckUser(userId);
+   }
+ 
+   @Patch(':id/members/:userId')

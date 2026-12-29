@@ -1,0 +1,15 @@
+Messages can be edited for less than a second instead of 15 minutes.
+
+diff --git a/backend/src/realtime/realtime.gateway.ts b/backend/src/realtime/realtime.gateway.ts
+index 7eb4182..10ab3f4 100644
+--- a/backend/src/realtime/realtime.gateway.ts
++++ b/backend/src/realtime/realtime.gateway.ts
+@@ -178,7 +178,7 @@ export class RealtimeGateway
+       // Check edit time window (15 minutes)
+       const now = new Date();
+       const createdAt = new Date(message.createdAt);
+-      const fifteenMinutesMs = 15 * 60 * 1000;
++      const fifteenMinutesMs = 15 * 60;
+       if (now.getTime() - createdAt.getTime() > fifteenMinutesMs) {
+         return { ok: false, error: 'Messages can only be edited within 15 minutes' };
+       }

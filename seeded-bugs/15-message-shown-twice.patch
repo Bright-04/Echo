@@ -1,0 +1,15 @@
+A live message that is already on screen is added again.
+
+diff --git a/frontend/app/hooks/useChannelMessages.ts b/frontend/app/hooks/useChannelMessages.ts
+index 24a3ebf..b5bdb6b 100644
+--- a/frontend/app/hooks/useChannelMessages.ts
++++ b/frontend/app/hooks/useChannelMessages.ts
+@@ -84,7 +84,7 @@ export function useChannelMessages(channelId: string) {
+   const addMessage = useCallback(
+     (message: ChannelMessage) => {
+       if (message.channelId !== channelId) return;
+-      setMessages((prev) => (prev.some((m) => m.id === message.id) ? prev : [...prev, message]));
++      setMessages((prev) => [...prev, message]);
+     },
+     [channelId],
+   );

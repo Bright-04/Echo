@@ -1,0 +1,16 @@
+Older pages skip messages sent in the same millisecond as the last one shown.
+
+diff --git a/backend/src/messages/messages.service.ts b/backend/src/messages/messages.service.ts
+index 196c182..fdd795e 100644
+--- a/backend/src/messages/messages.service.ts
++++ b/backend/src/messages/messages.service.ts
+@@ -81,8 +81,7 @@ export class MessagesService {
+       throw new BadRequestException('Unknown message cursor');
+     }
+     return {
+-      createdAt: { lte: cursor.createdAt },
+-      OR: [{ createdAt: { lt: cursor.createdAt } }, { id: { lt: cursor.id } }],
++      createdAt: { lt: cursor.createdAt },
+     };
+   }
+ 

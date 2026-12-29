@@ -1,0 +1,14 @@
+Someone who disconnects while typing is not cleared.
+
+diff --git a/backend/src/realtime/realtime.gateway.ts b/backend/src/realtime/realtime.gateway.ts
+index 7eb4182..a9abd35 100644
+--- a/backend/src/realtime/realtime.gateway.ts
++++ b/backend/src/realtime/realtime.gateway.ts
+@@ -106,7 +106,6 @@ export class RealtimeGateway
+     setTimeout(() => {
+       if (this.shuttingDown || this.rooms.isConnected(userId)) return;
+       void this.presence.goOffline(userId);
+-      this.typing.stopAll(userId);
+       this.voice.leaveAll(userId);
+     }, RECONNECT_GRACE_MS);
+   }

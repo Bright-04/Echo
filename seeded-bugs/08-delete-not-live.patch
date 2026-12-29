@@ -1,0 +1,17 @@
+A deleted message stays on screen for everyone else until they reload.
+
+diff --git a/backend/src/realtime/realtime.gateway.ts b/backend/src/realtime/realtime.gateway.ts
+index 7eb4182..8ee10a5 100644
+--- a/backend/src/realtime/realtime.gateway.ts
++++ b/backend/src/realtime/realtime.gateway.ts
+@@ -225,10 +225,6 @@ export class RealtimeGateway
+       }
+ 
+       await this.messagesService.softDeleteById(messageId);
+-      this.rooms.toChannel(message.channelId, 'message:deleted', {
+-        id: messageId,
+-        channelId: message.channelId,
+-      });
+       return { ok: true };
+     } catch (err) {
+       this.logger.error('Error deleting message:', err);

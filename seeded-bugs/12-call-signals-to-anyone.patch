@@ -1,0 +1,15 @@
+Someone in a call can send call signals to people outside it.
+
+diff --git a/backend/src/realtime/voice.service.ts b/backend/src/realtime/voice.service.ts
+index 54d8f5a..e2f0947 100644
+--- a/backend/src/realtime/voice.service.ts
++++ b/backend/src/realtime/voice.service.ts
+@@ -63,7 +63,7 @@ export class VoiceService {
+     payload: object,
+   ): boolean {
+     const call = this.calls.get(channelId);
+-    if (!call?.has(fromUserId) || !call.has(toUserId)) return false;
++    if (!call?.has(fromUserId)) return false;
+     this.rooms.toUsers([toUserId], event, { channelId, fromUserId, ...payload });
+     return true;
+   }
