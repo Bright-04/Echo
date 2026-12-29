@@ -32,13 +32,18 @@ export class Person {
   }
 
   /** Opens a channel and waits until the server has confirmed the live connection to it. */
-  async open(channelId: string): Promise<void> {
+  open(channelId: string): Promise<void> {
+    return this.rejoins(() => this.page.goto(`/channels/${channelId}`));
+  }
+
+  /** Does something that makes the page connect, and waits until it has joined the channel. */
+  async rejoins(action: () => Promise<unknown>): Promise<void> {
     const joined = this.page.waitForEvent('websocket').then((socket) =>
       socket.waitForEvent('framereceived', {
         predicate: ({ payload }) => /^43\d+\[\{"ok":true/.test(payload.toString()),
       }),
     );
-    await this.page.goto(`/channels/${channelId}`);
+    await action();
     await joined;
   }
 
