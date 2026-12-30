@@ -61,6 +61,8 @@ could not start the app.
 
 ## Test history
 
+**[Open the dashboard](https://echo-tests.localsync-worker.workers.dev)**
+
 [`test-history/`](test-history) is a small service that keeps the results of every CI run and shows
 them on a dashboard: flaky tests, slowest tests, and the load test's response time over time. It is a
 Cloudflare Worker with a D1 database, and it fits the free plan.
