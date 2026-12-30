@@ -109,3 +109,27 @@ test('someone kicked is told, and receives nothing more', async ({ alice, bob, r
   expect(received).toContain('before');
   expect(received).not.toContain('after');
 });
+
+test('messages keep arriving after the connection drops', async ({ alice, bob, room }) => {
+  await bob.page.addInitScript(() => {
+    const Original = window.WebSocket;
+    const sockets: WebSocket[] = [];
+    Object.assign(window, { sockets });
+    window.WebSocket = class extends Original {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        sockets.push(this);
+      }
+    };
+  });
+  await alice.open(room.channelId);
+  await bob.open(room.channelId);
+
+  await bob.rejoins(() =>
+    bob.page.evaluate(() => {
+      (window as unknown as { sockets: WebSocket[] }).sockets.forEach((socket) => socket.close());
+    }),
+  );
+  await alice.say('still there?');
+  await expect(bob.message('still there?')).toBeVisible();
+});

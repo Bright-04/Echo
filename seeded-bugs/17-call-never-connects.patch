@@ -1,0 +1,14 @@
+The caller ignores the answer, so a call never connects.
+
+diff --git a/frontend/hooks/useVoiceChannel.ts b/frontend/hooks/useVoiceChannel.ts
+index 85557ca..35b5564 100644
+--- a/frontend/hooks/useVoiceChannel.ts
++++ b/frontend/hooks/useVoiceChannel.ts
+@@ -312,7 +312,6 @@ export function useVoiceChannel(
+     socket.on('voice:user-joined', handleUserJoined);
+     socket.on('voice:user-left', handleUserLeft);
+     socket.on('voice:offer', handleOffer);
+-    socket.on('voice:answer', handleAnswer);
+     socket.on('voice:ice-candidate', handleIceCandidate);
+ 
+     return () => {

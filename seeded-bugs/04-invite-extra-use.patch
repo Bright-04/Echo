@@ -1,0 +1,15 @@
+A server invite works one time more than its limit.
+
+diff --git a/backend/src/invites/invites.service.ts b/backend/src/invites/invites.service.ts
+index 2b7b37b..6643c86 100644
+--- a/backend/src/invites/invites.service.ts
++++ b/backend/src/invites/invites.service.ts
+@@ -98,7 +98,7 @@ export class InvitesService {
+       }
+ 
+       // Validate usage limit
+-      if (invite.maxUses && invite.usesCount >= invite.maxUses) {
++      if (invite.maxUses && invite.usesCount > invite.maxUses) {
+         throw new BadRequestException('Invite usage limit reached');
+       }
+ 

@@ -1,0 +1,15 @@
+An admin can kick another admin.
+
+diff --git a/backend/src/common/access/access.service.ts b/backend/src/common/access/access.service.ts
+index 905f878..74a244e 100644
+--- a/backend/src/common/access/access.service.ts
++++ b/backend/src/common/access/access.service.ts
+@@ -44,7 +44,7 @@ export class AccessService {
+   async requireOutranks(actor: ServerMember, targetUserId: string): Promise<ServerMember> {
+     const target = await this.findMembership(targetUserId, actor.serverId);
+     if (!target) throw new NotFoundException('Member not found');
+-    if (RANK[target.role] >= RANK[actor.role]) {
++    if (RANK[target.role] > RANK[actor.role]) {
+       throw new ForbiddenException('You can only manage members with a lower role than yours');
+     }
+     return target;

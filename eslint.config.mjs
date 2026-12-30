@@ -38,7 +38,7 @@ export default [
   },
 
   {
-    files: ['backend/prisma/seed.js'],
+    files: ['backend/prisma/seed.js', 'seeded-bugs/*.mjs'],
     rules: { 'no-console': 'off' },
   },
 

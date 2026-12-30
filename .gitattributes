@@ -1,2 +1,5 @@
 # Shell scripts run inside Linux containers, so they need LF even in a Windows checkout.
 *.sh text eol=lf
+
+# git apply needs these exactly as written.
+*.patch text eol=lf

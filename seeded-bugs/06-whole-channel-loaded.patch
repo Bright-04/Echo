@@ -1,0 +1,14 @@
+Opening a channel reads its whole history from the database.
+
+diff --git a/backend/src/messages/messages.service.ts b/backend/src/messages/messages.service.ts
+index 196c182..7d57f11 100644
+--- a/backend/src/messages/messages.service.ts
++++ b/backend/src/messages/messages.service.ts
+@@ -45,7 +45,6 @@ export class MessagesService {
+         ...(before && (await this.olderThan(channelId, before))),
+       },
+       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+-      take: limit + 1, // One extra tells us whether an older page exists
+       include: {
+         author: {
+           select: {

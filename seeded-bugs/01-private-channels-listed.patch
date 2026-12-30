@@ -1,0 +1,16 @@
+Private channels show up in the channel list for the whole server.
+
+diff --git a/backend/src/channels/channels.service.ts b/backend/src/channels/channels.service.ts
+index 7705e6f..87e408c 100644
+--- a/backend/src/channels/channels.service.ts
++++ b/backend/src/channels/channels.service.ts
+@@ -90,9 +90,6 @@ export class ChannelsService {
+       where: {
+         serverId,
+         isPublic: false,
+-        members: {
+-          some: { userId },
+-        },
+       },
+       orderBy: { createdAt: 'asc' },
+     });

@@ -8,6 +8,7 @@ build/
 out/
 .next/
 *.tsbuildinfo
+__pycache__/
 frontend/next-env.d.ts
 frontend/build-output.txt
 
@@ -15,6 +16,7 @@ frontend/build-output.txt
 coverage/
 test-results/
 playwright-report/
+seeded-bugs/results/
 backend/test/*.js
 backend/test/*.js.map
 

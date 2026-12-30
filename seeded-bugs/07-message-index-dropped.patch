@@ -1,0 +1,9 @@
+The index behind the message list is gone.
+
+diff --git a/backend/prisma/migrations/20270101000000_drop_message_index/migration.sql b/backend/prisma/migrations/20270101000000_drop_message_index/migration.sql
+new file mode 100644
+index 0000000..86da665
+--- /dev/null
++++ b/backend/prisma/migrations/20270101000000_drop_message_index/migration.sql
+@@ -0,0 +1 @@
++DROP INDEX "Message_channelId_createdAt_id_idx";

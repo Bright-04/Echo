@@ -1,0 +1,22 @@
+An open channel never joins the live connection, so new messages do not appear.
+
+diff --git a/frontend/app/channels/[channelId]/client.tsx b/frontend/app/channels/[channelId]/client.tsx
+index 186b4c5..565229a 100644
+--- a/frontend/app/channels/[channelId]/client.tsx
++++ b/frontend/app/channels/[channelId]/client.tsx
+@@ -153,14 +153,7 @@ export default function ClientChannel({ channelId }: { channelId: string }) {
+   const handleReconnect = useCallback(() => {
+     // Clear typing users on reconnect (they may have left)
+     setTypingUsers([]);
+-    // Re-join current channel to ensure we receive messages
+-    if (channelId && joinChannelRef.current) {
+-      // Use setTimeout to ensure socket is fully ready
+-      setTimeout(() => {
+-        if (joinChannelRef.current) joinChannelRef.current(channelId);
+-      }, 100);
+-    }
+-  }, [channelId]);
++  }, []);
+ 
+   const handleChannelRemoved = useCallback(
+     (event: { channelId: string }) => {
