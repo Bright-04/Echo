@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Echo test history</title>
+    <meta name="description" content="Test results of every CI run of Echo." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Echo test history</h1>
+      <p>
+        Every CI run of <a href="https://github.com/Bright-04/Echo">Echo</a> records its test
+        results here. The last 60 runs are shown.
+      </p>
+    </header>
+    <main id="main" aria-busy="true"><p class="note">Loading…</p></main>
+    <div id="tooltip" role="status" hidden></div>
+  </body>
+</html>

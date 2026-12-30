@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
 /*/package-lock.json
+!/test-history/package-lock.json
 
 # Build output
 dist/
@@ -10,12 +11,15 @@ out/
 *.tsbuildinfo
 __pycache__/
 frontend/next-env.d.ts
+test-history/worker-configuration.d.ts
+.wrangler/
 frontend/build-output.txt
 
 # Test and coverage output
 coverage/
 test-results/
 playwright-report/
+/reports/
 seeded-bugs/results/
 backend/test/*.js
 backend/test/*.js.map

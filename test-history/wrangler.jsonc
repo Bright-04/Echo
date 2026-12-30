@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "echo-test-history",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // Everything outside /api is a static file, which never runs the Worker.
+  "assets": { "directory": "public", "run_worker_first": ["/api/*"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "echo-test-history", "migrations_dir": "migrations" },
+  ],
+  "vars": {
+    // Only workflows of this repository may store results. An id survives a rename; a name does not.
+    "REPOSITORY_ID": "1040720721",
+    "TOKEN_ISSUER": "https://token.actions.githubusercontent.com",
+    "TOKEN_AUDIENCE": "echo-test-history",
+  },
+}
