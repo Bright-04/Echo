@@ -5,6 +5,9 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  # Runs the same commit again. A test that then changes its result is flaky.
+  schedule:
+    - cron: '0 2 * * *'
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -53,7 +56,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run prisma:migrate:deploy --workspace backend
-      - run: npm test --workspace backend
+      - run: mkdir reports
+      - run: npm test --workspace backend -- --json --outputFile="$PWD/reports/backend.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-backend
+          path: reports/
+          retention-days: 7
 
   test-frontend:
     name: Frontend tests
@@ -65,7 +75,32 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm test --workspace frontend
+      - run: mkdir reports
+      - run: npm test --workspace frontend -- --reporter=default --reporter=json --outputFile.json="$PWD/reports/frontend.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-frontend
+          path: reports/
+          retention-days: 7
+
+  test-history:
+    name: Test history service
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: test-history
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: test-history/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm test
 
   # Builds the images and tests the running app, so nothing is mocked here.
   test-stack:
@@ -86,16 +121,21 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: pip install -r load/requirements.txt
+      - run: mkdir reports
       - name: Start the app
         run: |
           docker compose up -d --build --wait
           curl --retry 30 --retry-delay 1 --retry-all-errors -fsS -o /dev/null http://localhost:3000/signin
       - name: End-to-end tests
         run: npm run test:e2e
+        env:
+          E2E_JSON_REPORT: ${{ github.workspace }}/reports/e2e.json
       - name: Load test
         run: |
           docker compose exec -T db psql -v ON_ERROR_STOP=1 -U echo -d echo < load/seed.sql
           locust -f load/locustfile.py --headless --only-summary -H http://localhost:4000 -u 20 -r 10 -t 30s
+        env:
+          LOAD_JSON_REPORT: ${{ github.workspace }}/reports/load.json
       - name: App logs
         if: failure()
         run: docker compose logs --no-color
@@ -107,12 +147,18 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-stack
+          path: reports/
+          retention-days: 7
 
   # The one check to require before merging. It fails if any job failed or was skipped.
   release-gate:
     name: Release gate
     if: always()
-    needs: [lint, test-backend, test-frontend, test-stack]
+    needs: [lint, test-backend, test-frontend, test-stack, test-history]
     runs-on: ubuntu-latest
     steps:
       - name: Every job must have succeeded
@@ -121,3 +167,30 @@ jobs:
         run: |
           echo "$RESULTS"
           for result in $RESULTS; do [ "$result" = success ] || exit 1; done
+
+  # Not part of the gate: a problem with the history service must not block a merge.
+  save-history:
+    name: Save test history
+    # GitHub gives no signed token to pull requests from forks.
+    if: >-
+      !cancelled() && vars.TEST_HISTORY_URL != '' &&
+      github.event.pull_request.head.repo.fork != true
+    continue-on-error: true
+    needs: [test-backend, test-frontend, test-stack]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: reports
+          merge-multiple: true
+      - run: node test-history/report.mjs "$TEST_HISTORY_URL" reports
+        env:
+          TEST_HISTORY_URL: ${{ vars.TEST_HISTORY_URL }}
