@@ -1,4 +1,8 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type ReporterDescription } from '@playwright/test';
+
+const jsonReport: ReporterDescription[] = process.env.E2E_JSON_REPORT
+  ? [['json', { outputFile: process.env.E2E_JSON_REPORT }]]
+  : [];
 
 /** Runs against the Compose stack. Set E2E_BROWSER_CHANNEL=msedge to use an installed browser. */
 export default defineConfig({
@@ -11,7 +15,11 @@ export default defineConfig({
   retries: 0,
   workers: 2,
   fullyParallel: true,
-  reporter: [['list'], ['html', { outputFolder: '../playwright-report', open: 'never' }]],
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: '../playwright-report', open: 'never' }],
+    ...jsonReport,
+  ],
   use: {
     ...devices['Desktop Chrome'],
     channel: process.env.E2E_BROWSER_CHANNEL,

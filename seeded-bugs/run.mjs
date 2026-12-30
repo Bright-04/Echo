@@ -13,6 +13,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readBrowserTests, readLoadTest, readUnitTests } from '../test-history/parse.mjs';
 import { CHECKS, RESULTS, bugs } from './bugs.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -38,36 +39,13 @@ function must(command, options) {
   if (!run(command, options)) throw new Error(`Could not run the check: ${command}`);
 }
 
-const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
-
 /** A failed run has to name the tests that failed. Otherwise the tooling broke, not the app. */
-function failures(passed, names) {
-  if (passed) return [];
-  if (names.length === 0) throw new Error('The check failed without a failing test');
+function failures(passed, tests) {
+  const crashed = tests.filter((test) => test.crashed);
+  if (crashed.length > 0) throw new Error(crashed.map((test) => test.name).join('\n'));
+  const names = tests.filter((test) => test.status === 'failed').map((test) => test.name);
+  if (passed !== (names.length === 0)) throw new Error('The report does not match the exit code');
   return names;
-}
-
-/** Jest and Vitest write the same report format. */
-function failedUnitTests(passed, file) {
-  const { testResults } = readJson(file);
-  const names = testResults.flatMap((suite) =>
-    suite.assertionResults.filter((t) => t.status === 'failed').map((t) => t.fullName),
-  );
-  const crashed = testResults.filter(
-    (suite) =>
-      suite.status === 'failed' && !suite.assertionResults.some((t) => t.status === 'failed'),
-  );
-  if (crashed.length > 0) throw new Error(`Test files did not run: ${crashed.map((s) => s.name)}`);
-  return failures(passed, names);
-}
-
-function failedBrowserTests(passed, file) {
-  const specs = (suite) => [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(specs)];
-  const names = readJson(file)
-    .suites.flatMap(specs)
-    .filter((spec) => !spec.ok)
-    .map((spec) => spec.title);
-  return failures(passed, names);
 }
 
 let stackIsUp = false;
@@ -87,35 +65,32 @@ const checks = {
   backend: () => {
     must('npm run prisma:migrate:deploy --workspace backend');
     const file = join(TMP, 'backend.json');
-    return failedUnitTests(
-      run(`npm test --workspace backend -- --silent --json --outputFile="${file}"`),
-      file,
-    );
+    const passed = run(`npm test --workspace backend -- --silent --json --outputFile="${file}"`);
+    return failures(passed, readUnitTests(file));
   },
   frontend: () => {
     const file = join(TMP, 'frontend.json');
-    return failedUnitTests(
-      run(`npm test --workspace frontend -- --reporter=json --outputFile="${file}"`),
-      file,
-    );
+    const passed = run(`npm test --workspace frontend -- --reporter=json --outputFile="${file}"`);
+    return failures(passed, readUnitTests(file));
   },
   e2e: () => {
     startStack();
     const file = join(TMP, 'e2e.json');
-    const env = { PLAYWRIGHT_JSON_OUTPUT_NAME: file };
-    return failedBrowserTests(run('npm run test:e2e -- --reporter=list,json', { env }), file);
+    const passed = run('npm run test:e2e', { env: { E2E_JSON_REPORT: file } });
+    return failures(passed, readBrowserTests(file));
   },
   load: () => {
     startStack();
     must('docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U echo -d echo', {
       input: readFileSync('load/seed.sql'),
     });
-    const file = join(TMP, 'load.txt');
+    const file = join(TMP, 'load.json');
     const passed = run(
       `${process.env.LOCUST ?? 'locust'} -f load/locustfile.py --headless --only-summary -H http://localhost:4000 -u 20 -r 10 -t 30s`,
-      { env: { LOAD_PROBLEMS_FILE: file } },
+      { env: { LOAD_JSON_REPORT: file } },
     );
-    return failures(passed, passed ? [] : readFileSync(file, 'utf8').split('\n').filter(Boolean));
+    const tests = readLoadTest(file).problems.map((name) => ({ name, status: 'failed' }));
+    return failures(passed, tests);
   },
 };
 

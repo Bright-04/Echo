@@ -22,6 +22,7 @@ all of them do.
 | Backend tests             | Wrong permissions: every route that needs sign-in is called as six kinds of user, and a route missing from the matrix fails the build |
 | Frontend tests            | Broken message loading, and credentials in browser logs                                                                               |
 | End-to-end and load tests | Broken sign-up, chat, private channels, history, calls and kicks in a real browser; errors, or a p95 over 300 ms, under load          |
+| Test history service      | Accepting forged results, wrong flaky-test counts, and a broken dashboard                                                             |
 
 ### Does it catch bugs?
 
@@ -57,6 +58,22 @@ test, and **the gate now catches 17 of 17**.
 Testing Echo this way also turned up real bugs, now fixed. Kicked users kept receiving messages, call
 signals could be sent to any user, the API logged part of its signing secret, and a Windows clone
 could not start the app.
+
+## Test history
+
+**[Open the dashboard](https://echo-tests.localsync-worker.workers.dev)**
+
+[`test-history/`](test-history) is a small service that keeps the results of every CI run and shows
+them on a dashboard: flaky tests, slowest tests, and the load test's response time over time. It is a
+Cloudflare Worker with a D1 database, and it fits the free plan.
+
+- **No upload password.** GitHub signs a short-lived token for each run. The Worker accepts only tokens
+  from this repository, and takes the commit, branch and run from the token, not from the request.
+- **Flaky means proven flaky.** A test counts only if the same commit both passed and failed it. CI runs
+  `main` again every night to give it the chance.
+- **A visit reads one row.** The summary is worked out when a run is stored, and a test fails if storing
+  one costs more than 1% of the free plan's daily quota.
+- **It cannot block a merge.** Saving the history is not part of the release gate.
 
 ## How access works
 
@@ -128,6 +145,16 @@ npm run test:e2e
 pip install -r load/requirements.txt
 docker compose exec -T db psql -U echo -d echo < load/seed.sql
 locust -f load/locustfile.py --headless --only-summary -H http://localhost:4000 -u 20 -r 10 -t 30s
+```
+
+To work on the test history service, which has its own dependencies:
+
+```bash
+cd test-history
+npm ci
+npm run typecheck   # also generates the Worker's types
+npm test
+npm run dev         # http://localhost:8787, with a local database
 ```
 
 To plant one seeded bug and run a check against it (this uses its own Compose project and deletes it

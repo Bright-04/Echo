@@ -2,7 +2,9 @@ node_modules
 dist
 .next
 coverage
+.wrangler
 package-lock.json
 *.tsbuildinfo
 backend/prisma/migrations
 docs/openapi.json
+test-history/worker-configuration.d.ts
