@@ -4,6 +4,7 @@ Run load/seed.sql first. The limit is far above the normal response time, so it
 catches a real regression and not a slow CI machine.
 """
 
+import json
 import os
 
 import requests
@@ -46,9 +47,9 @@ def check_limits(environment, **_):
             problems.append(f"{entry.method} {entry.name}: p95 {entry_p95:.0f} ms, limit {MAX_P95_MS} ms")
     print(f"{total.num_requests} requests, p95 {p95:.0f} ms: " + ("; ".join(problems) or "passed"))
     environment.process_exit_code = 1 if problems else 0
-    if os.environ.get("LOAD_PROBLEMS_FILE"):
-        with open(os.environ["LOAD_PROBLEMS_FILE"], "w", encoding="utf-8") as file:
-            file.write("\n".join(problems))
+    if os.environ.get("LOAD_JSON_REPORT"):
+        with open(os.environ["LOAD_JSON_REPORT"], "w", encoding="utf-8") as file:
+            json.dump({"p95Ms": p95, "problems": problems}, file)
 
 
 class Reader(HttpUser):
