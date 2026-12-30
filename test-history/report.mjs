@@ -44,7 +44,7 @@ const tests = Object.entries(suites).flatMap(([suite, [name, read]]) => {
 async function githubToken() {
   const { ACTIONS_ID_TOKEN_REQUEST_URL: url, ACTIONS_ID_TOKEN_REQUEST_TOKEN: secret } = process.env;
   if (!url || !secret) throw new Error('This job needs the permission `id-token: write`');
-  const res = await fetch(`${url}&audience=echo-test-history`, {
+  const res = await fetch(`${url}&audience=echo-tests`, {
     headers: { Authorization: `Bearer ${secret}` },
   });
   if (!res.ok) throw new Error(`GitHub refused a token: ${res.status}`);

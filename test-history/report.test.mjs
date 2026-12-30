@@ -112,7 +112,7 @@ test('sends every suite, with a token made for this service', async () => {
   assert.deepEqual(received, [
     {
       path: '/api/runs',
-      token: 'Bearer Bearer job-secret for echo-test-history',
+      token: 'Bearer Bearer job-secret for echo-tests',
       body: {
         loadP95Ms: 57,
         tests: [
